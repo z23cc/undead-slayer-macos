@@ -1,0 +1,58 @@
+# ==============================================================================
+# Complete Unity 6 (6000.6) project (clone & build directly)
+# Excludes compiled build artifacts, native binaries, Unity caches & IDE files
+# ==============================================================================
+
+# Unity generated directories & local caches
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/.utmp/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+ProjectSettings/PackageManagerSettings.asset
+
+# Compiled outputs & native binaries (never commit built packages / libraries)
+*.apk
+*.aab
+*.so
+*.dll
+*.dylib
+*.a
+*.jar
+*.dex
+*.exe
+*.unitypackage
+*.app
+
+# Visual Studio / Rider / VS Code generated files
+.vscode/
+.vs/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# macOS clutter
+.DS_Store
+._*

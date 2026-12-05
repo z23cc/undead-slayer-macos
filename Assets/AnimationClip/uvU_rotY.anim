@@ -1,0 +1,127 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!74 &7400000
+AnimationClip:
+  serializedVersion: 3
+  m_ObjectHideFlags: 0
+  m_PrefabParentObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_Name: uvU_rotY
+  m_Compressed: 0
+  m_RotationCurves:
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - time: 0
+        value: {x: -0, y: -0, z: -0, w: -1}
+        inSlope: {x: 0, y: 3.191184, z: 0, w: 0.084922306}
+        outSlope: {x: 0, y: 3.191184, z: 0, w: 0.084922306}
+        tangentMode: 0
+      - time: 0.06666667
+        value: {x: -0, y: 0.22054464, z: -0, w: -0.9753769}
+        inSlope: {x: 0, y: 3.4258227, z: 0, w: 0.7771147}
+        outSlope: {x: 0, y: 3.4258227, z: 0, w: 0.7771147}
+        tangentMode: 0
+      - time: 0.21666667
+        value: {x: -0, y: 0.71409565, z: -0, w: -0.70004815}
+        inSlope: {x: 0, y: 2.834051, z: 0, w: 2.8926733}
+        outSlope: {x: 0, y: 2.834051, z: 0, w: 2.8926733}
+        tangentMode: 0
+      - time: 0.36666676
+        value: {x: -0, y: 0.9882573, z: -0, w: -0.15279886}
+        inSlope: {x: 0, y: 0.63695616, z: 0, w: 4.1172824}
+        outSlope: {x: 0, y: 0.63695616, z: 0, w: 4.1172824}
+        tangentMode: 0
+      - time: 0.5166668
+        value: {x: -0, y: 0.89842147, z: -0, w: 0.43913427}
+        inSlope: {x: 0, y: -1.6947017, z: 0, w: 3.4713693}
+        outSlope: {x: 0, y: -1.6947017, z: 0, w: 3.4713693}
+        tangentMode: 0
+      - time: 0.68333334
+        value: {x: -0, y: 0.5088213, z: -0, w: 0.86087215}
+        inSlope: {x: 0, y: -2.6095443, z: 0, w: 1.5455832}
+        outSlope: {x: 0, y: -2.6095443, z: 0, w: 1.5455832}
+        tangentMode: 0
+      - time: 0.94999975
+        value: {x: -0, y: 0.016386164, z: -0, w: 0.9998657}
+        inSlope: {x: 0, y: -0.62295496, z: 0, w: 0.011208068}
+        outSlope: {x: 0, y: -0.62295496, z: 0, w: 0.011208068}
+        tangentMode: 0
+      - time: 1
+        value: {x: -0, y: -8.742278E-08, z: -0, w: 1}
+        inSlope: {x: 0, y: -0.12681259, z: 0, w: 0.00013232007}
+        outSlope: {x: 0, y: -0.12681259, z: 0, w: 0.00013232007}
+        tangentMode: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+    path:
+  m_CompressedRotationCurves: []
+  m_PositionCurves: []
+  m_ScaleCurves:
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - time: 0
+        value: {x: 0.5, y: 1, z: 0.5}
+        inSlope: {x: 0, y: -0.6, z: 0}
+        outSlope: {x: 0, y: -0.6, z: 0}
+        tangentMode: 0
+      - time: 1
+        value: {x: 0.5, y: 0.4, z: 0.5}
+        inSlope: {x: 0, y: -0.6, z: 0}
+        outSlope: {x: 0, y: -0.6, z: 0}
+        tangentMode: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+    path:
+  m_FloatCurves:
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - time: 0
+        value: 1
+        inSlope: -3
+        outSlope: -3
+        tangentMode: 0
+      - time: 1
+        value: -2
+        inSlope: -3
+        outSlope: -3
+        tangentMode: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+    attribute: _MainTex.offset.x
+    path:
+    classID: 21
+    script: {fileID: 0}
+  - curve:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+    attribute: m_Enabled
+    path:
+    classID: 23
+    script: {fileID: 0}
+  - curve:
+      serializedVersion: 2
+      m_Curve:
+      - time: 0
+        value: 64
+        inSlope: 8.2759786E-32
+        outSlope: 1.833806E-39
+        tangentMode: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+    attribute: _MainTex_TexelSize.a
+    path:
+    classID: 21
+    script: {fileID: 0}
+  m_SampleRate: 30
+  m_WrapMode: 0
+  m_Bounds:
+    m_Center: {x: 0, y: 0, z: 0}
+    m_Extent: {x: 0, y: 0, z: 0}
+  m_EditorCurves: []
+  m_EulerEditorCurves: []
+  m_Events: []

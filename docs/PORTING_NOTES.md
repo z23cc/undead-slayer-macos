@@ -1,0 +1,138 @@
+# 亡灵杀手 64 位移植技术说明（Unity 3.5.6f4 → Unity 2022.3.62f3）
+
+## 1. 移植背景与目标
+原包 `com.nhncorp.skundeadgr`（v3.1.7）基于 2012 年的 **Unity 3.5.6f4 (Mono)** 构建，仅提供 32 位 `armeabi-v7a`，并叠套了腾讯乐固壳、移动咪咕计费与多家广告 SDK：
+- 在现代纯 64 位 Android 设备 / Apple Silicon ARM64 模拟器（无 `abilist32`）上无法安装或运行。
+- 在 Android 16 真机（OnePlus Ace 2 Pro）上，旧版 Unity 3.5 自定义动态链接代理（`libunity_proxy.so` / `libmono_proxy.so`）不支持现代 Bionic `STT_GNU_IFUNC` 符号解析，启动即触发 `SIGSEGV`。
+
+由于原游戏托管代码 `Assembly-CSharp.dll`（263 类 / 1,399 方法）无混淆且零原生 P/Invoke（`ImplMap = 0`），采用 **AssetRipper 导出 + Unity 2022.3 LTS 重建原生 `arm64-v8a` IL2CPP** 方案完成彻底 64 位化，同时剥离壳、计费与广告层。
+
+---
+
+## 2. 资产导出与批量迁移
+1. **AssetRipper 2.0.0（macOS ARM64）导出**：
+   - 共导出 2,084 项资产：20 个场景（`Ready` ~ `Ending`）、241 个 C# 脚本、11 个 Shader、596 张 `Texture2D`、58 段音频、421 段动画、231 个网格。
+2. **自动化迁移脚本（`tools/migrate_project.py`）**：
+   - 清理 5 个 AssetRipper 占位程序集与冲突 `AssemblyInfo.cs`。
+   - 新增运行时粒子桥接组件 `Assets/Scripts/Assembly-CSharp/LegacyParticleEmitter.cs`（固定 GUID `a1b2c3d4e5f64789a0b1c2d3e4f56789`），用 Shuriken `ParticleSystem` + `ParticleSystemRenderer` 完整承接旧版参数，并暴露 `.emit`、`.ClearParticles()`、`.minEnergy`、`.maxEnergy`、`.rndVelocity`。
+   - 将 64 个 `.prefab`/`.unity` 中的全部 **93 个旧版粒子组件**（`!u!15` / `!u!87` / `!u!12` / `!u!26`）无损转换为 `LegacyParticleEmitter`（残留旧粒子数 = 0）。
+   - 批量升级 **169 个 C# 脚本**：`.particleEmitter` / `.audio` / `.animation` / `.renderer` / `.rigidbody` / `.collider` / `.camera` → `GetComponent<T>()`，`.active` → `.SetActive()` / `.activeSelf`，`.castShadows` → `.shadowCastingMode`，`UI_skill.cs` 中 `WWW` → `UnityWebRequestTexture`。
+   - 升级 `Assets/Shader/Mobile-BumpSpec.shader` 为标准 `MobileBlinnPhong` 法线高光 Surface Shader。
+
+---
+
+## 3. 关键手工适配与 Bug 修复记录
+
+| 文件 | 修改内容 | 解决的问题 |
+| :--- | :--- | :--- |
+| `Assets/Plugins/Assembly-CSharp-firstpass/CmBillingAndroid.cs` | 替换为纯 C# 离线桩（`IsMusicEnabled=true`、`GetActivateFlag=true`、`DoBilling` 直接成功回调） | 彻底移除移动计费 / 乐固 / 广告 Java SDK 依赖 |
+| `Assets/Scripts/Assembly-CSharp/PaymentManager.cs` | 替换为安全离线空实现 | 避免缺失第三方 Java 类崩溃 |
+| `Assets/Scripts/Assembly-CSharp/UI_Ready.cs` | `SceneManager.LoadScene("Intro")` + 防重入保护 | 避免首场景跳转异常或双加载 |
+| `Assets/Scripts/Assembly-CSharp/UI_intro.cs` | 语言判断兼容 `ChineseSimplified` / `ChineseTraditional`；`Resources.Load("hsp_version")` 判空 | 修复新版本 Unity 简体中文设备默认落入英文的问题 |
+| `Assets/Scripts/Assembly-CSharp/Crypto.cs` | `RijndaelManaged` (256-bit BlockSize) 改为标准 `Aes.Create()` (128-bit) + 空字符串保护 | 避免 IL2CPP 环境下存档加解密异常 |
+| `Assets/Scripts/Assembly-CSharp/FPS.cs` | 移除已废弃的 `GUIText` | 修复 Unity 2022 编译错误 |
+| `Assets/Scripts/Assembly-CSharp/MakeUI.cs`、`Monster_efs.cs` | 6 处 `GameObject.AddComponent(string)` 改为泛型 `AddComponent<T>()` / 反射 `Type` | 修复 6 处 `CS0619` 编译报错 |
+| `Assets/link.xml` | 保留 `System.Security.Cryptography`、`Assembly-CSharp`、`Assembly-CSharp-firstpass` | 防止 IL2CPP 裁剪加密与反射类型 |
+| `Assets/Editor/BuildAndroid64.cs` | 无头构建脚本（`arm64-v8a` IL2CPP、`OpenGLES3`、`minSdk 24`、`targetSdk 34`、横屏） | 自动化一键出包 |
+| **523 张 `ARGB4444` 贴图**（`tools/fix_argb4444_pngs.py`） | 对全部 `textureFormat: 2` PNG 做 `(R,G,B,A) → (A,R,G,B)` 通道复原（由 `.argb4444_fixed` 防重入） | 修复 AssetRipper 2.0.0 导出 `ARGB4444` 通道循环右移导致的黄块透明底、蓝白马、阴影黑框问题 |
+| `Assets/Scripts/Assembly-CSharp/Scenario.cs` + `ScenarioData.cs` | 拆分 `struct scenario` 至 `ScenarioData.cs`，并将 `scenario.cs` 重命名为精确大小写 `Scenario.cs`（保留 GUID `056bcbda138332462acfc746825bd8ce`） | 修复 macOS APFS 大小写不敏感导致 Unity 误将 `Scenario` 识别为非 `MonoBehaviour`、进入大地图后 `UI_map.SceneStart_Delay` 报 `NullReferenceException` 卡死无 UI 的问题 |
+
+---
+
+## 4. 验证记录与已知说明
+- **构建产物**：`Builds/UndeadSlayer-arm64.apk`（43 MB，仅包含 `lib/arm64-v8a/{libil2cpp.so, libmain.so, libunity.so}`）。
+- **验证环境**：Android 16（API 36）ARM64 模拟器 `dcode-pja110`（`emulator-5554`，OpenGL ES 3.1）。
+- **已验证路径**：
+  - `Ready` → `Intro` 主界面（火焰粒子、角色披风头发透明贴图、按钮交互）
+  - `Story` 序章过场与 3D 实时战斗（白马、血迹、刀光、阴影、灵魂粒子、血条/蓝条 HUD）
+  - `Story` → `Map` 大地图剧情对话（`Scenario`）、大地图 HUD、金币/玉佩/钥匙栏、技能新手引导
+  - 运行日志零 `Exception`、零 `NullReferenceException`、零缺失脚本告警。
+- **已知无害项**：
+  - `AI_StoryEnemy:OnTriggerEnter` 会打印 `PlayOneShot was called with a null AudioClip` 警告（原游戏工程未配置音效槽，不影响运行）。
+  - 英文系统环境的模拟器默认显示英文文本，可在标题右上角暂停/设置图标中一键切换中文；中文系统真机默认直接显示中文。
+  - **切勿删除根目录 `.argb4444_fixed` 后重复运行 `tools/fix_argb4444_pngs.py`**，否则贴图通道会被二次旋转。
+
+---
+
+## 5. Unity 2022.3.62f3 → Unity 6（`6000.6.12f1`）升级记录
+稳定版 2022.3 已打标签 `v2022.3-stable`，随后完整升级至 **Unity `6000.6.12f1`（Apple Silicon）**，主要改动如下：
+1. **场景管理 API 现代迁移**：将 23 个脚本中的全部 45 处 `Application.LoadLevel*` / `Application.loadedLevel*` 替换为 `UnityEngine.SceneManagement.SceneManager`（含 `Loading_horse.cs` 的 `LoadSceneAsync(..., LoadSceneMode.Additive)` 与 `Login_again.cs` 的 `GetActiveScene().buildIndex`）。
+2. **构建脚本与包清单升级**：
+   - `Assets/Editor/BuildAndroid64.cs` 切换为 `UnityEditor.Build.NamedBuildTarget.Android`、`AndroidSdkVersions.AndroidApiLevelAuto`（自动对齐 SDK 36）。
+   - 清理 `Packages/manifest.json` 中 2022.3 遗留的无用包及 Unity 6.6 已移除的 `com.unity.modules.vr`。
+   - 安装 Unity 6.6 Android 工具链（NDK r27c、OpenJDK 17、SDK Build Tools 36、Platforms 34/36/37），实测 `libil2cpp.so`（15.5 MB）、`libunity.so`、`libmain.so` 的所有 `PT_LOAD` 段均原生满足 **16KB（`0x4000`）页对齐**。
+3. **修复 Unity 6 IMGUI TextCore 位图字体失效问题**：
+   - Unity 6.6 的 IMGUI 切至 TextCore 渲染，加载 Unity 3.5 无 `m_FontData` 的静态位图字体 `KE_12.asset` / `KE_bold_14.asset` 时报错导致 UI 文本空白。
+   - 替换为开源 SIL OFL 1.1 协议的 **Noto Sans SC** 动态矢量字体（`Assets/Font/KE_12.otf` `fontSize=24`、`Assets/Font/KE_bold_14.otf` `fontSize=28`，保留原 GUID 并启用 `includeFontData: 1`），同步更新 17 个 `.guiskin`/`.prefab`/`.unity` 引用为 `type: 3` 及 `ingame_txt.prefab` 的字体材质。
+4. **Unity 6.6 Android 16 实机全链路验证**：
+   - 在 `dcode-pja110`（Android 16 / API 36）实测通过：中/英双语切换弹窗、标题页、大地图 HUD、第一关关卡弹窗、奔马异步叠加加载场景（`Loading` → `Stage`）、第一关 3D 庭院战斗与新手教学弹窗均清晰渲染，Logcat 零字体警告、零 C# 异常、零崩溃。
+
+---
+
+## 6. 全面优化记录（稳定性、全面屏适配、包体瘦身与 0 告警构建）
+在 `v6000.6-stable` 基础上完成一轮工程级全面优化：
+1. **关键 Bug 修复与运行时健壮性**：
+   - **修复离线商城曲玉充值阻断**：`CmBillingAndroid.GetActivateFlag` 原返回 `true` 导致 `UI_cashshop.cs` 逻辑 `!GetActivateFlag(...)` 恒为 `false`（且原代码含字面量 `"itemindex[select_itemidx]"` 笔误），已修复为 `false` 与正确索引传参，实测商城点击曲玉包可直接触发 `DoBilling → OnBillingResult → ItemDelivery` 到账。
+   - **补齐文件/网络/存档容错**：`UI_cashshop.cs` 购买记录增加 `File.Exists` 与 `using` 释放，并给 `Resources.Load("hsp_version")` 与 `Application.OpenURL` 增加空值/异常保护；`UI_skill.cs` 移除已失效的 `http://ozd.dn.hangame.com/...` 明文 HTTP 请求及 `UnityWebRequest` 泄漏，改为离线展示技能 Lv1~Lv5 完整数值预览表；`Crypto.cs` 为 `Decode`/`DecryptRJ256` 补充 `try/catch`；`AI_StoryEnemy.cs` 为 `PlayOneShot` 补充 `AudioClip` 判空。
+   - **清理全部废弃 API 与构建报错**：`BuildAndroid64.cs` 同步 `minSdkVersion = AndroidApiLevel26` 并显式关闭 Swappy（避免模拟器 `EGL_emulation` 首帧死锁），构建前自动清理 `Library/Bee/.../assets/bin/Data/` 防止增量构建残留旧 `.split*` 分片导致包体膨胀或 `Loading.AsyncRead` 死循环；替换全工程残留的 `GetChildCount()`、`Rigidbody.drag`、`Transform.RotateAround`，实现全工程 **0 Error / 0 Warning** 编译。
+2. **现代全面屏与 SafeArea 适配（`ScreenAdapter.cs`）**：
+   - 新增 `Assets/Scripts/Assembly-CSharp/ScreenAdapter.cs`：在满足 `Screen.safeArea` 的前提下将 960×640（3:2）IMGUI 与 3D UI 相机（`Cam_UI`）保持原始比例对称居中，消除 20:9 全面屏横向拉伸；同时让 3D 战斗与过场主相机（`Stage`/`Story`/`Stage_ride`/`Loading`/`Story_2~4`）以真实宽高比全屏渲染，电影上下黑边与转场黑幕自动铺满物理屏幕；同步修正全部 25 个 `OnGUI` 与 9 个拖拽/音量滑条脚本的触控坐标映射。
+3. **高频热路径性能缓存**：
+   - 在 `AI_StoryEnemy.cs`（消除 52 处重复 `GetComponent`）、`Cha_Control_ride_horse.cs`、`Cha_Control.cs`（含 `guicam.pixelRect` 边界过滤与 `Camera.main` 缓存）、`AI_Enemy01.cs`、`AI_Boss01.cs`、`Cam_intro.cs` 中缓存高频组件引用。
+4. **Noto Sans SC 字体子集化与包体瘦身**：
+   - 新增可复现裁剪脚本 `tools/subset_fonts.py`（基于 HarfBuzz `hb-subset`），保留全工程 100% 出现字符 + ASCII/标点 + 全部 3,755 个 GB2312 一级常用汉字（共 4,615 码位），双字体总大小由 **16.09 MB 降至 1.91 MB（-88.1%）**，最终 `Builds/UndeadSlayer-arm64.apk` 由 **57.7 MB 缩减至 44.8 MB（-12.9 MB / -22.4%）**，全部原生 `.so` 仍保持 16KB（`0x4000`）页对齐。
+5. **场景旧组件清理与审计增强**：
+   - 批量移除全部 19 个场景中 Unity 6 已废弃的 `GUILayer`（`!u!92`）组件，并在 `tools/audit_scripts.py` 中新增零 `GUILayer` 校验项。
+
+---
+
+## 7. 深度体验与极致瘦身优化记录（第二轮）
+1. **防误触返回键、画质解放与防熄屏**：
+   - 重构 `Login_again.cs` + `QuitGUI.cs` + `UI_cashshop.cs`：战斗内按 Android 返回键呼出暂停菜单，养成子界面返回大地图，商城逐级关闭，大地图与标题页呼出原版原生二次确认退出弹窗（`Resources/Quit.prefab`），杜绝全面屏侧滑返回直接杀进程。
+   - `QualitySettings.asset`（Android 默认档）与 `ScreenAdapter.cs` 启用 **4× MSAA 抗锯齿**、强制各向异性过滤与 `SleepTimeout.NeverSleep` 防熄屏。
+2. **封印之洞本地排行榜 & 跨设备 JSON 存档备份**：
+   - `RankingManager.cs` 改造为纯离线 30 人三国名将排行榜（双语名称），自动整合 `score_cave` / `score_cave_best` 并高亮当前玩家排名，彻底盘活封印之洞无尽模式。
+   - 新增 `SaveBackup.cs`，在标题设置页（`UI_intro.cs`）提供一键**“备份存档 / 恢复存档”**，以明文 JSON 同步读写系统剪贴板与 `save_backup.json`，并在恢复时按新设备密钥重新加密写回 `PlayerPrefs`，彻底解决换机/重装丢档问题。
+3. **ASTC 贴图硬件压缩、音频流式化与引擎模块裁剪**：
+   - 新增 `Assets/Editor/OptimizeAndroidAssets.cs`：保留 `.png` 原像素不变，为全工程 756 张贴图配置 Android ASTC 压缩（UI/立绘/法线 `ASTC 4×4`，3D/特效 `ASTC 6×6`，应用图标保持 `RGBA32`），**纹理显存由 110.5 MB 降至 31.7 MB（-71.3%）**；为 83 段音频配置 Android Vorbis（长 BGM 使用 `Streaming`，短音效使用 `DecompressOnLoad + ForceToMono`）。
+   - `Packages/manifest.json` 从 37 个模块精简至 7 个核心模块并启用 `stripEngineCode = true`（配 `Assets/link.xml` 保底），`libunity.so` 从 **30.0 MB 缩减至 20.37 MB（-32.2%）**。
+   - 合成 512×512 高清桌面图标及 Android 自适应前景/背景图标（`app_icon_512.png` / `app_icon_bg.png` / `app_icon_fg.png`），启动背景设为纯黑。
+   - 最终 `Builds/UndeadSlayer-arm64.apk` 由最初 Unity 6 版本的 **57.7 MB 压至 39.85 MB（38.0 MiB，累计瘦身 17.9 MB / -31.0%）**，全工程 0 Error / 0 Warning，全部 `.so` 原生保持 16KB（`0x4000`）页对齐，并在 OnePlus Ace 2 Pro（Android 16）真机实测通过。
+
+---
+
+## 8. 引擎级实时高清画质重制记录（方案 A）
+1. **主力 3D Shader 光影重制（112 个 3D 材质）**：
+   - 新增统一光照头 `Assets/Shader/UndeadRemasterLighting.cginc`，升级 `Mobile-VertexLit-OnlyDirectionalLights.shader`、`Mobile-Diffuse.shader`、`Mobile-VertexLit.shader`、`Mobile-BumpSpec.shader` 与 `Mobile Lightmap Only.shader`：
+     - 保留原版明亮通透的日照/月光基调，用明亮冷暖半球环境光替代 `{1,1,1}` 死平纯白环境光，增加纹理引导金属高光（Blinn-Phong）与菲涅尔轮廓边缘光（Rim Light）；无方向光的养成/战宠场景自动提供影棚主光。
+     - 通过全局 Shader 参数 `_RemasterStrength` 支持零变体开销的实时原版/高清切换。
+2. **轻量 3D 后处理管线与实时开关**：
+   - 新增 `Assets/Resources/Shaders/RemasterPostFX.shader`（Dual-Filter Kawase Bloom 辉光 + CAS 对比度自适应锐化 + 保亮柔和高光肩部 + 智能自然饱和度，零暗角/零压暗）与全局控制器 `Assets/Scripts/Assembly-CSharp/GraphicsRemaster.cs`，仅作用于 3D 主相机，严格跳过 `Cam_UI` 与纯 2D 菜单。
+   - 在标题页设置（`UI_intro.cs`）、战斗暂停菜单与战斗设置（`UI_Ingame_GUI.cs`）加入一键实时切换按钮「高清画质：开 / 关」。
+3. **3D 贴图抗闪烁与高精压缩**：
+   - 升级 `Assets/Editor/OptimizeAndroidAssets.cs`，自动识别全部 114 张 3D 材质贴图（严格不碰 UI/2D）启用 **Kaiser Mipmap + Trilinear 三线性过滤 + Aniso 8**，并将 102 张 `≤256×256` 角色/武器/Boss 贴图提升为近无损 **ASTC 4×4**。
+   - 最终 `Builds/UndeadSlayer-arm64.apk` 为 **41.75 MiB（43,779,598 B）**，全工程 0 Error / 0 Warning（C# 与 Shader 全零警告），全部 `.so` 原生保持 16KB（`0x4000`）页对齐，真机实测通过。
+
+---
+
+## 9. 现代双指浮动虚拟手柄与国风勋章按键（默认开启）
+1. **左半屏浮动 360° 虚拟摇杆 + 右手国风金属勋章按键（`VirtualGamepad.cs`）**：
+   - 新增可复现的 4× 超采样国风美术生成脚本 `tools/generate_gamepad_art.py`，输出 8 张 256×256 青铜金纹金属勋章与罗盘摇杆贴图至 `Assets/Resources/Gamepad/`（ASTC 4×4、Clamp、关闭 Mipmap）：含「闪避」疾风双刃、「蓄力」鎏金光翼剑、「擒拿」赤焰铁爪、「跳跃」翠影双翼、青铜四向罗盘底盘、锻铁凹面摇杆帽及随推杆角度动态旋转的金色方向光弧。
+   - 依据 `Camera_UI`（`y=2, orthoSize=1`）与 `ScreenAdapter` 精确计算 5 个技能槽的物理像素通道，在宽屏与刘海/挖孔安全区下自动保证右侧 3 枚勋章按键与 5 号最底技能槽**零重叠**。
+2. **战斗多点触控与全模式无缝接入**：
+   - 接入 `Cha_Control.cs`、`Cha_Control_ride_horse.cs` 与 `Icon_Skill_p.cs`：战斗内自动解锁多点触控并按 `fingerId` 独立追踪，左手拉摇杆走位的同时右手可无缝点击技能/副将/宠物/暂停或触发翻滚闪避、EX 蓄力（含 QTE 窗口「追击!」脉冲高亮）、SP≥50 擒拿突进；马战关自动切换左摇杆控马 + 「跳跃」键；顺带支持蓝牙/USB 实体手柄与键盘输入。
+   - 在标题设置（`UI_intro.cs`）、战斗暂停与战斗设置（`UI_Ingame_GUI.cs`）加入一键切换「虚拟手柄：开 / 关」，默认开启虚拟手柄，随时可切回原版单指触屏。
+
+---
+
+## 10. macOS 原生桌面版独立仓库拆分与桌面化改造
+1. **纯 macOS 桌面仓库瘦身与隔离**：
+   - 剥离全部 Android 专用脚本与依赖（`BuildAndroid64.cs`、`OptimizeAndroidAssets.cs`、`build_android64.sh`、`com.unity.modules.androidjni`、`AndroidJavaObject` 及移动端触屏勋章资源），`Packages/manifest.json` 精简至 6 个纯桌面核心模块。
+   - 新增 `Assets/Editor/BuildMacOS.cs` 与 `tools/build_macos.sh`，一键无头构建 Apple Silicon 原生 `arm64` + Metal 渲染的 `Builds/UndeadSlayer.app`（自动 Ad-hoc 签名、1440×900 可缩放 Retina 窗口）。
+2. **原生键鼠 + 实体手柄与桌面窗口体验**：
+   - 新增 `DesktopPlatform.cs`（120Hz VSync、`Cmd+F` / `F11` / `Alt+Enter` 无边框全屏切换、`H` 隐藏底部键位条）。
+   - 重构 `VirtualGamepad.cs`、`Cha_Control.cs`、`Icon_Skill.cs`、`UI_map.cs`、`Login_again.cs` 与 `UI_Ingame_GUI.cs`：支持 `WASD` 移动、`Space/Shift/右键` 闪避与跳马、`J` 长按 EX 蓄力及金色 QTE 追击提示、`K/E` 擒拿、`1~5` 技能、`Q` 副将、`R/F` 战宠、大地图滚轮缩放以及 `Esc` 暂停/恢复切换。
+
+
+
+
