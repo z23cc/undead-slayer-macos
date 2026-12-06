@@ -314,12 +314,14 @@ public static class CombatEnhancements
 	{
 		swiftSwapBuffUntil = Time.unscaledTime + SwiftSwapBuffSec;
 		runWeaponSwaps++;
+		ProceduralCombatAudio.PlayWeaponSwap();
 	}
 
 	public static void NotifyAssistCounterTriggered()
 	{
 		assistCounterUntil = -10f;
 		runAssistCounters++;
+		ProceduralCombatAudio.PlayAssistCounter();
 		if (activeBoss != null && activeBoss.IsAlive)
 		{
 			activeBoss.ApplyPoiseDamage(28f * RogueliteBoons.GetPoiseDamageMultiplier(IsSwiftSwapBuffActive));
@@ -336,6 +338,7 @@ public static class CombatEnhancements
 	public static void NotifyBossBroken()
 	{
 		runBossBreaks++;
+		ProceduralCombatAudio.PlayBossBreak();
 		TriggerHitstop(0.055f);
 		int lang = PlayerPrefs.GetInt("language", 1);
 		ShowToast(
@@ -629,6 +632,7 @@ public static class CombatEnhancements
 			new Color(1.0f, 0.88f, 0.34f, 1f),
 			1.35f
 		);
+		ProceduralCombatAudio.PlayPerfectDodge();
 		RogueliteBoons.TriggerPerfectDodgeDuo(hero);
 		return true;
 	}
@@ -691,7 +695,7 @@ public static class CombatEnhancements
 			return false;
 		}
 		activeBoss.ApplyPoisePercentDamage(ratio);
-		CombatTelegraphAndFlash.SpawnPulseRing(activeBoss.transform.position, 2.4f, new Color(1.0f, 0.84f, 0.25f, 0.92f), 0.42f);
+		CombatTelegraphAndFlash.SpawnPulseRing(activeBoss.transform.position, 0.68f, new Color(1.0f, 0.84f, 0.25f, 0.92f), 0.42f);
 		return true;
 	}
 
@@ -719,7 +723,12 @@ public static class CombatEnhancements
 	public static void RegisterHit(int damage, bool isHeavy, bool isBoss, bool isKill)
 	{
 		EnsureRunner();
+		int prevCombo = comboCount;
 		comboCount++;
+		if ((prevCombo < 20 && comboCount >= 20) || (prevCombo < 35 && comboCount >= 35) || (prevCombo < 50 && comboCount >= 50))
+		{
+			ProceduralCombatAudio.PlayComboRankUp();
+		}
 		if (comboCount > maxCombo)
 		{
 			maxCombo = comboCount;

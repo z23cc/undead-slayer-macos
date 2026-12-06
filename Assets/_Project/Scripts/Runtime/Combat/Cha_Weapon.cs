@@ -77,15 +77,18 @@ public class Cha_Weapon : MonoBehaviour
 		// 编码规则：百位及以上为武器大类（1=双持刀剑），低两位为外观模型编号
 		int weaponKindAndMesh = Crypto.Load_int_key(SaveKeys.EquippedWeaponKindAndMesh);
 		int weaponKind = (int)((float)weaponKindAndMesh * 0.01f);
-		blade = Resources.Load("wp_" + weaponKindAndMesh % 100) as GameObject;
+		int meshKind = weaponKindAndMesh % 100;
+		blade = Resources.Load("wp_" + meshKind) as GameObject;
 		current_blade = (Transform)Object.Instantiate(blade.transform, dummy_spine.position, dummy_spine.rotation);
 		current_blade.parent = dummy_spine;
+		AttachRibbonTrail(current_blade, mytransform, meshKind);
 		if (weaponKind == 1)
 		{
 			current_blade.position += dummy_spine.forward * 0.01f;
 			current_blade2 = (Transform)Object.Instantiate(blade.transform, dummy_spine.position - dummy_spine.up * 0.03f + dummy_spine.forward * 0.04f + dummy_spine.right * 0.01f, dummy_spine.rotation);
 			current_blade2.parent = dummy_spine;
 			current_blade2.localRotation = Quaternion.Euler(260f, 180f, 0f);
+			AttachRibbonTrail(current_blade2, sub_hand, meshKind);
 		}
 		if (dock == 1)
 		{
@@ -121,10 +124,12 @@ public class Cha_Weapon : MonoBehaviour
 		}
 		current_blade = (Transform)Object.Instantiate(blade.transform, mytransform.position, mytransform.rotation);
 		current_blade.parent = mytransform;
+		AttachRibbonTrail(current_blade, mytransform, _meshKind);
 		if (_weaponKind == 1 && sub_hand != null)
 		{
 			current_blade2 = (Transform)Object.Instantiate(blade.transform, sub_hand.position, sub_hand.rotation);
 			current_blade2.parent = sub_hand;
+			AttachRibbonTrail(current_blade2, sub_hand, _meshKind);
 		}
 		if (dock == 1)
 		{
@@ -134,6 +139,20 @@ public class Cha_Weapon : MonoBehaviour
 				current_blade2.localScale *= 0.8f;
 			}
 		}
+	}
+
+	private static void AttachRibbonTrail(Transform weaponTransform, Transform handTransform, int meshKind)
+	{
+		if (weaponTransform == null || handTransform == null)
+		{
+			return;
+		}
+		WeaponRibbonTrail trail = weaponTransform.GetComponent<WeaponRibbonTrail>();
+		if (trail == null)
+		{
+			trail = weaponTransform.gameObject.AddComponent<WeaponRibbonTrail>();
+		}
+		trail.Configure(handTransform, meshKind);
 	}
 
 	/// <summary>切换为副将出战时隐藏主角主武器，并加载或显示副将专属武器（_generalkind == 1 为双持）。</summary>
@@ -149,10 +168,18 @@ public class Cha_Weapon : MonoBehaviour
 			blade = Resources.Load("wp_general" + _weaponindex) as GameObject;
 			general_blade = (Transform)Object.Instantiate(blade.transform, mytransform.position, mytransform.rotation);
 			general_blade.parent = mytransform;
+			if (general_blade.GetComponent<MeshFilter>() != null)
+			{
+				AttachRibbonTrail(general_blade, mytransform, 16);
+			}
 			if (_generalkind == 1)
 			{
 				general_blade2 = (Transform)Object.Instantiate(blade.transform, sub_hand.position, sub_hand.rotation);
 				general_blade2.parent = sub_hand;
+				if (general_blade2.GetComponent<MeshFilter>() != null)
+				{
+					AttachRibbonTrail(general_blade2, sub_hand, 16);
+				}
 			}
 		}
 		else

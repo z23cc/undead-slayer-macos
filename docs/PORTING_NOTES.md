@@ -254,6 +254,32 @@
    - 集齐对应双赐福自动觉醒并弹出金色觉醒横幅 + HUD 双重徽章 + 战报汇总：`天雷切刃`（换武 360° 落雷新星冲击波）、`残影崩山`（极限闪避直碎 Boss 24% 架势）、`血怒无双`（25+ 连击增伤 +20% 且持续吸血回 SP）、`聚魂极意`（施放技能返还 +1 魂石并释放苍蓝魂波）。
    - `ProjectIntegrityTests.cs` 扩充至 **17 项** EditMode 自动化测试，覆盖全 13 把 Blender 武器、6 位 NPC 立绘与双重神力解锁/倍率逻辑。
 
+---
+
+## 20. 高水准美术与战斗体验里程碑 4（全 26 把可用武器 100% 3D 化、全 24 位具名角色立绘收官、3D 动态刀光与程序化音效）
+1. **剩余 6 位剧情与商店核心角色立绘重绘（`tools/process_remaster_art_m4.py`）**：
+   - 补齐 `cc_bro0`（曹操 · 枭雄）、`cc_bro2`（曹操 · 魔蚀）、`cc_bro3`（曹操 · 亡灵王）、`cc_dongtak`（董卓剧情暴君）、`cc_yupo`（吕布狂煞）与 `cc_shop2`（军械女将），采用边界连通域色键 + 窄带溢色消除，完整保护董卓内部翡翠肩甲同时实现零绿边透明边缘（1024² RGBA `BC7`）。至此全游戏 **24 位具名角色（11 名将 Boss + 1 主角头像 + 12 剧情/主城 NPC）** 100% 统一为暗黑水墨厚涂画风。
+2. **Blender 5.2 补齐剩余全部 13 把常规进阶武器（`tools/blender/forge_progression_weapons.py`）**：
+   - 新增独立百炼钢/古铜/淬火蓝钢/缠革 PBR 漫反射+法线图集（`wp_progression_atlas`），重铸 `wp_3`（锐刀）至 `wp_15`（气天剑，含丈八蛇矛 `wp_8`、青龙偃月刀 `wp_11`、方天画戟 `wp_14`、双铁戟 `wp_10` 等标志性三国兵器），至此全游戏 **26/26 把可用武器（100%）** 均为 Blender 高模 + 法线贴图 + 实时投影。
+3. **3D 实时动态武器刀光拖尾（`WeaponRibbonTrail.cs` + `Cha_Weapon.cs`）**：
+   - 零每帧 GC 预分配动态网格拖尾，自动读取当前武器 Mesh 局部 Z 轴刀锋起止点，基于相对角速度与挥速智能启停（待机/行走零杂斑），按武器品阶（常规月白银芒 / 传奇炽金赤焰）与战斗增益（切刃苍雷 / 极限闪避圣金 / 血怒猩红）实时变色，并严格跟随 `GraphicsRemaster.Enabled`（`F8`）一键对比开关。
+4. **程序化战斗与赐福音效合成引擎（`ProceduralCombatAudio.cs`）**：
+   - 纯数学 44.1 kHz DSP 实时合成 14 组战斗与 UI 音效（极限闪避低频下潜+刀鸣、Boss 破防青铜战锣+碎甲、拔刀切武金属颤音、援护弹反、五声音阶赐福三档选卡、双重神力觉醒和弦、四系冲击波与 S/SS/SSS 连击升段提示），同步收紧战魂双重神力地面冲击波半径至精确战场比例（`0.68~0.88` 单位）。
+   - `ProjectIntegrityTests.cs` 扩充至 **19 项** EditMode 自动化测试，自动校验全部 26 把 Blender 武器、全部 12 位 NPC/剧情立绘、全部 14 组程序化音效 PCM 完整性以及动态刀光色彩优先级逻辑。
+
+---
+
+## 21. 终局高水准全量收官（全 30 张立绘 100%、全 34 把 3D 武器 100%、16 张高清战斗 VFX 与全菜单手柄流）
+1. **主角夏侯惇全 6 组剧情表情立绘重绘（`tools/process_remaster_art_m5.py`）**：
+   - 以 `cc_cha0` 为统一角色设定蓝本，补齐 `cc_cha1`（惊愕）、`cc_cha2`（沉思）、`cc_cha3`（爽笑挠头）、`cc_cha4`（战怒）、`cc_cha5`（酷飒回眸）与 `cc_cha6`（决意）全部 6 组 1024² RGBA 透明立绘（零绿边），至此全游戏 **30/30 张剧情与 Boss 立绘 100% 统一暗黑水墨厚涂画风**。
+2. **Blender 5.2 补齐全部 8 把副将专属 3D 武器（`tools/blender/forge_ally_general_weapons.py`）**：
+   - 新增独立翠玉钢/皇金/亮银/红缨 PBR 图集（`wp_general_atlas`），重铸 `wp_general1~4, 6~8, wp_general_staff`（保留 `wp_general5` 拳风 `TrailRenderer` 零破坏），并同步在 `Cha_Weapon.GeneralWeaponOn` 为副将武器挂载 3D 动态刀光。至此全游戏 **34/34 把 3D 武器（26 主角 + 8 副将）100% Blender 高模化**。
+3. **16 张核心战斗斩击、受击爆发与元素序列帧 VFX 高清重绘（`tools/remaster_combat_vfx.py`）**：
+   - 将 `ef_swordslash` / `ef_swtrail` / `ef_swtrail2` / `weapon_trail` / `att_elec` / `ef_icespear`（Voronoi 冰晶） / `ef_crack` / `ef_circle1` / `blood_split`（2×2）/ `ef_lightning`（1024×512 4×2）/ `hit_c, hit_f, hit_t, ef_firepillar1`（1024² 4×4）/ `pt_slash` / `pt_ring` 全部升级 4×–8× 分辨率并严格保持 UV 序列帧网格对齐。
+4. **桌面端与实体手柄全菜单流畅闭环**：
+   - 补全 `UI_intro`（`Enter/Space/手柄 A` 直接进游、`Esc/B` 关闭弹窗）、`UI_map`（手柄 `A/B` 选关与退弹窗）、`UI_Ingame_GUI`（`Enter/Space/A/B/Start` 暂停即刻恢复）及 `UI_result / UI_result_ride`（`Enter/Space/A` 返回地图、`R/X` 战败速重开）。
+   - `ProjectIntegrityTests.cs` 扩充至 **21 项** EditMode 自动化测试，覆盖全部 30 张立绘、全部 34 把 Blender 3D 武器与全部 16 张高清战斗 VFX 贴图。
+
 
 
 

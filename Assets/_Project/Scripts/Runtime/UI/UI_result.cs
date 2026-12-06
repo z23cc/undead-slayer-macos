@@ -487,6 +487,23 @@ public class UI_result : MonoBehaviour
 				show_delay += Time.deltaTime;
 			}
 		}
+		if (DesktopPlatform.IsDesktop && gonext)
+		{
+			if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.JoystickButton1))
+			{
+				SceneManager.LoadScene("Map");
+				return;
+			}
+			if (isclear == 0 && (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.JoystickButton2)))
+			{
+				if (isBossRushResult)
+				{
+					EndgameModes.StartBossRush();
+				}
+				SceneManager.LoadScene("Stage");
+				return;
+			}
+		}
 		if (getpoint)
 		{
 			// 阶段一：过关金币滚动累加，完成后统一入账并转入经验结算

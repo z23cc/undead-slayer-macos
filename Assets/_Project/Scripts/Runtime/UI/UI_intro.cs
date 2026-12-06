@@ -165,7 +165,64 @@ public class UI_intro : MonoBehaviour
 		if (guion)
 		{
 			transalpha = Color.Lerp(transalpha, Color.white, Time.deltaTime * 3f);
+			if (DesktopPlatform.IsDesktop && !KeyBindings.IsCapturing)
+			{
+				bool confirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0);
+				bool backPressed = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1);
+				if (option && backPressed)
+				{
+					if (showKeybinds)
+					{
+						if (rebindListening >= 0) rebindListening = -1;
+						else showKeybinds = false;
+					}
+					else if (showSaveSlots)
+					{
+						showSaveSlots = false;
+					}
+					else
+					{
+						option = false;
+						PlayerPrefs.SetFloat("vol_bgm", vol_bgm);
+						PlayerPrefs.SetFloat("vol_master", vol_master);
+					}
+				}
+				else if (warning && backPressed)
+				{
+					warning = false;
+				}
+				else if (!warning && !option && transalpha.a > 0.7f && confirmPressed)
+				{
+					if (iscontinue == 0)
+					{
+						InitStat();
+					}
+					else
+					{
+						ContinueExistingSave();
+					}
+				}
+			}
 		}
+	}
+
+	private void ContinueExistingSave()
+	{
+		if (iscontinue < 3)
+		{
+			iscontinue = 3;
+			Crypto.Save_int_key(SaveKeys.SaveSchemaVersion, 3);
+			PlayerPrefs.SetInt("IsContinue", 3);
+			int migratedHeroLevel = Crypto.Load_int_key(SaveKeys.LegacyHeroLevel);
+			if (migratedHeroLevel > 99)
+			{
+				migratedHeroLevel = 99 + (migratedHeroLevel - 99) / 100;
+				migratedHeroLevel = Mathf.Min(migratedHeroLevel, 199);
+			}
+			Crypto.Save_int_key(SaveKeys.HeroLevel, migratedHeroLevel);
+		}
+		TimeControl.InitStart();
+		SceneManager.LoadScene("Map");
 	}
 
 	/// <summary>

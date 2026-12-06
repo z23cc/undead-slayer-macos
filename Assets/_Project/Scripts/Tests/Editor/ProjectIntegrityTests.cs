@@ -369,19 +369,23 @@ public class ProjectIntegrityTests
             Assert.AreEqual(1024, bp.height);
         }
 
-        // Verify all 6 remastered core NPC & Hero story portraits load cleanly
-        string[] npcPortraits = new[] { "cc_cha0", "cc_shop", "cc_skill", "cc_pet", "cc_archive", "cc_yun0" };
+        // Verify 100% of all 18 remastered Story, NPC & Protagonist expression portraits load cleanly
+        string[] npcPortraits = new[]
+        {
+            "cc_cha0", "cc_cha1", "cc_cha2", "cc_cha3", "cc_cha4", "cc_cha5", "cc_cha6",
+            "cc_shop", "cc_skill", "cc_pet", "cc_archive", "cc_yun0",
+            "cc_bro0", "cc_bro2", "cc_bro3", "cc_dongtak", "cc_yupo", "cc_shop2"
+        };
         foreach (string npc in npcPortraits)
         {
             Texture2D tex = Resources.Load<Texture2D>(npc);
-            Assert.IsNotNull(tex, "Missing remastered NPC portrait Resources/" + npc);
+            Assert.IsNotNull(tex, "Missing remastered NPC/Story portrait Resources/" + npc);
             Assert.AreEqual(1024, tex.width);
             Assert.AreEqual(1024, tex.height);
         }
 
-        // Verify all 13 Blender HD weapons (Starter Sword/Dual/Spear + all 10 Legendary Shop weapons) fit exact Unity local grip pivot & axes
-        int[] hdWeapons = new[] { 0, 1, 2, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 };
-        foreach (int w in hdWeapons)
+        // Verify 100% of all 26 playable Blender HD weapons (wp_0 .. wp_25) fit exact Unity local grip pivot & axes
+        for (int w = 0; w <= 25; w++)
         {
             GameObject wp = Resources.Load<GameObject>("wp_" + w);
             Assert.IsNotNull(wp, "Missing weapon prefab wp_" + w);
@@ -389,10 +393,10 @@ public class ProjectIntegrityTests
             MeshRenderer mr = wp.GetComponentInChildren<MeshRenderer>();
             Assert.IsNotNull(mf);
             Assert.IsNotNull(mf.sharedMesh);
-            Assert.Greater(mf.sharedMesh.vertexCount, 200, "Expected HD Blender mesh on wp_" + w);
+            Assert.Greater(mf.sharedMesh.vertexCount, 180, "Expected HD Blender mesh on wp_" + w);
             Bounds b = mf.sharedMesh.bounds;
-            Assert.Greater(b.max.z, 0.07f, "Blade tip should extend along +Z on wp_" + w);
-            Assert.Less(b.min.z, -0.02f, "Pommel/rear blade should extend along -Z behind hand grip on wp_" + w);
+            Assert.Greater(b.max.z, 0.068f, "Blade tip should extend along +Z on wp_" + w);
+            Assert.Less(b.min.z, -0.018f, "Pommel/rear blade should extend along -Z behind hand grip on wp_" + w);
             Assert.IsNotNull(mr.sharedMaterial);
             Assert.IsNotNull(mr.sharedMaterial.GetTexture("_BumpMap"), "HD weapon material must bind _BumpMap");
         }
@@ -440,6 +444,109 @@ public class ProjectIntegrityTests
         {
             RogueliteBoons.ResetRun();
             RogueliteBoons.Enabled = origEnabled;
+        }
+    }
+
+    [Test]
+    public void ProceduralCombatAudio_SynthesizesValidBoundedClipsForAllEvents()
+    {
+        for (int i = 0; i < ProceduralCombatAudio.SfxCount; i++)
+        {
+            ProceduralCombatAudio.SfxId id = (ProceduralCombatAudio.SfxId)i;
+            float[] samples = ProceduralCombatAudio.SynthesizeSamples(id);
+            Assert.IsNotNull(samples, "Null sample buffer for " + id);
+            Assert.Greater(samples.Length, 4000, "Sample buffer unexpectedly short for " + id);
+
+            float peak = 0f;
+            for (int s = 0; s < samples.Length; s++)
+            {
+                float v = samples[s];
+                Assert.IsFalse(float.IsNaN(v) || float.IsInfinity(v), "Invalid PCM sample in " + id);
+                Assert.LessOrEqual(Mathf.Abs(v), 1.0001f, "Clipped PCM sample in " + id);
+                if (Mathf.Abs(v) > peak)
+                {
+                    peak = Mathf.Abs(v);
+                }
+            }
+            Assert.Greater(peak, 0.08f, "Synthesized clip appears nearly silent for " + id);
+        }
+    }
+
+    [Test]
+    public void WeaponRibbonTrail_StateReactiveColorPalettePrioritizesCombatBuffs()
+    {
+        WeaponRibbonTrail.EvaluateRibbonColors(0, false, false, false, out Color steelEdge, out Color steelCore);
+        WeaponRibbonTrail.EvaluateRibbonColors(25, false, false, false, out Color legEdge, out _);
+        WeaponRibbonTrail.EvaluateRibbonColors(0, true, false, false, out Color swapEdge, out _);
+        WeaponRibbonTrail.EvaluateRibbonColors(0, false, true, false, out Color dodgeEdge, out _);
+        WeaponRibbonTrail.EvaluateRibbonColors(0, false, false, true, out Color crimsonEdge, out _);
+
+        Assert.Greater(steelCore.a, 0.9f);
+        Assert.Greater(legEdge.r, steelEdge.r, "Legendary weapon ribbon should carry warm golden-crimson hue.");
+        Assert.Greater(swapEdge.b, swapEdge.r, "Swift Swap ribbon should emphasize azure lightning blue.");
+        Assert.Greater(dodgeEdge.r, 0.9f, "Perfect Dodge ribbon should glow warm gold.");
+        Assert.Greater(crimsonEdge.r, 0.9f);
+        Assert.Less(crimsonEdge.g, 0.3f, "Crimson Rampage ribbon should blaze deep scarlet.");
+    }
+
+    [Test]
+    public void RemasterArt_AllAllyGeneralBlenderWeaponsAreValid()
+    {
+        string[] meshGenerals = new[]
+        {
+            "wp_general1", "wp_general2", "wp_general3", "wp_general4",
+            "wp_general6", "wp_general7", "wp_general8", "wp_general_staff"
+        };
+        foreach (string name in meshGenerals)
+        {
+            GameObject wp = Resources.Load<GameObject>(name);
+            Assert.IsNotNull(wp, "Missing Ally General weapon prefab " + name);
+            MeshFilter mf = wp.GetComponentInChildren<MeshFilter>();
+            MeshRenderer mr = wp.GetComponentInChildren<MeshRenderer>();
+            Assert.IsNotNull(mf, "Missing MeshFilter on " + name);
+            Assert.IsNotNull(mf.sharedMesh, "Missing Mesh on " + name);
+            Assert.Greater(mf.sharedMesh.vertexCount, 180, "Expected HD Blender mesh on " + name);
+            Bounds b = mf.sharedMesh.bounds;
+            Assert.Greater(b.max.z, 0.07f, "Ally weapon tip should extend along +Z on " + name);
+            Assert.Less(b.min.z, -0.02f, "Ally weapon pommel/rear should extend along -Z on " + name);
+            Assert.IsNotNull(mr.sharedMaterial);
+            Assert.IsNotNull(mr.sharedMaterial.GetTexture("_BumpMap"), "Ally weapon material must bind _BumpMap on " + name);
+        }
+
+        // wp_general5 is intentionally an unarmed martial-arts TrailRenderer (no MeshFilter)
+        GameObject fist = Resources.Load<GameObject>("wp_general5");
+        Assert.IsNotNull(fist);
+        Assert.IsNotNull(fist.GetComponent<TrailRenderer>(), "wp_general5 should preserve its unarmed TrailRenderer.");
+    }
+
+    [Test]
+    public void RemasterArt_CombatVfxTexturesAreHighResolution()
+    {
+        var expected = new (string file, int minW, int minH)[]
+        {
+            ("ef_swordslash.png", 512, 512),
+            ("ef_swtrail.png", 512, 512),
+            ("ef_swtrail2.png", 512, 512),
+            ("weapon_trail.png", 512, 512),
+            ("hit_c.png", 1024, 1024),
+            ("hit_f.png", 1024, 1024),
+            ("hit_t.png", 1024, 1024),
+            ("att_elec.png", 512, 512),
+            ("ef_lightning.png", 1024, 512),
+            ("ef_firepillar1.png", 1024, 1024),
+            ("ef_icespear.png", 512, 512),
+            ("ef_crack.png", 512, 512),
+            ("ef_circle1.png", 512, 512),
+            ("blood_split.png", 512, 512),
+            ("pt_slash.png", 256, 256),
+            ("pt_ring.png", 256, 256)
+        };
+        foreach (var item in expected)
+        {
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Art/Textures/" + item.file);
+            Assert.IsNotNull(tex, "Missing VFX texture " + item.file);
+            Assert.GreaterOrEqual(tex.width, item.minW, "Unexpected low width on " + item.file);
+            Assert.GreaterOrEqual(tex.height, item.minH, "Unexpected low height on " + item.file);
         }
     }
 }

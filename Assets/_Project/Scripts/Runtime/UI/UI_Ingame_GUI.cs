@@ -203,6 +203,22 @@ public class UI_Ingame_GUI : MonoBehaviour
 		}
 	}
 
+	private void Update()
+	{
+		if (!DesktopPlatform.IsDesktop || chance || guidestart || KeyBindings.IsCapturing)
+		{
+			return;
+		}
+		if (option && Input.GetKeyDown(KeyCode.JoystickButton1))
+		{
+			HandleEscapeKey();
+		}
+		else if (pause && !option && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton7)))
+		{
+			HandleEscapeKey();
+		}
+	}
+
 	/// <summary>
 	/// 暂停战斗并加载指定教学主题与分页的配图、文本及引导指示位置。
 	/// </summary>

@@ -119,6 +119,14 @@ public class UI_result_ride : MonoBehaviour
 				movefinish = true;
 			}
 		}
+		if (DesktopPlatform.IsDesktop && gonext && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.JoystickButton1)))
+		{
+			SceneManager.LoadScene("Map");
+			GameObject pObj = GameObject.FindWithTag("Player");
+			if (pObj != null) Object.Destroy(pObj);
+			GameObject gObj = GameObject.FindWithTag("general");
+			if (gObj != null) Object.Destroy(gObj);
+		}
 	}
 
 	/// <summary>

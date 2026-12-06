@@ -19,9 +19,15 @@ public static class ApplyRemasterArtAssets
     private const string WeaponAtlasTexPath = "Assets/_Project/Art/Textures/wp_remaster_atlas.png";
     private const string WeaponAtlasNormalPath = "Assets/_Project/Art/Textures/NormalMaps/wp_remaster_atlas_n.png";
     private const string WeaponHdMatPath = "Assets/_Project/Art/Materials/wp_remaster_hd.mat";
+    private const string ProgressionAtlasTexPath = "Assets/_Project/Art/Textures/wp_progression_atlas.png";
+    private const string ProgressionAtlasNormalPath = "Assets/_Project/Art/Textures/NormalMaps/wp_progression_atlas_n.png";
+    private const string ProgressionHdMatPath = "Assets/_Project/Art/Materials/wp_progression_hd.mat";
     private const string LegendaryAtlasTexPath = "Assets/_Project/Art/Textures/wp_legendary_atlas.png";
     private const string LegendaryAtlasNormalPath = "Assets/_Project/Art/Textures/NormalMaps/wp_legendary_atlas_n.png";
     private const string LegendaryHdMatPath = "Assets/_Project/Art/Materials/wp_legendary_hd.mat";
+    private const string GeneralAtlasTexPath = "Assets/_Project/Art/Textures/wp_general_atlas.png";
+    private const string GeneralAtlasNormalPath = "Assets/_Project/Art/Textures/NormalMaps/wp_general_atlas_n.png";
+    private const string GeneralHdMatPath = "Assets/_Project/Art/Materials/wp_general_hd.mat";
 
     [MenuItem("UndeadSlayer/Art/Apply Remaster Art, Normal Maps & Blender Weapons")]
     public static void ApplyAll()
@@ -153,7 +159,12 @@ public static class ApplyRemasterArtAssets
             ConfigureStandaloneTexture($"Assets/_Project/Resources/portrait_boss{b}.png", 1024, true, false, TextureImporterFormat.BC7);
         }
         ConfigureStandaloneTexture("Assets/_Project/Resources/prt_cha.png", 256, true, false, TextureImporterFormat.BC7);
-        string[] npcPortraits = new[] { "cc_cha0", "cc_shop", "cc_skill", "cc_pet", "cc_archive", "cc_yun0" };
+        string[] npcPortraits = new[]
+        {
+            "cc_cha0", "cc_cha1", "cc_cha2", "cc_cha3", "cc_cha4", "cc_cha5", "cc_cha6",
+            "cc_shop", "cc_skill", "cc_pet", "cc_archive", "cc_yun0",
+            "cc_bro0", "cc_bro2", "cc_bro3", "cc_dongtak", "cc_yupo", "cc_shop2"
+        };
         foreach (string npc in npcPortraits)
         {
             ConfigureStandaloneTexture($"Assets/_Project/Resources/{npc}.png", 1024, true, false, TextureImporterFormat.BC7);
@@ -162,9 +173,29 @@ public static class ApplyRemasterArtAssets
         {
             ConfigureStandaloneTexture($"Assets/_Project/Resources/sk_{s}.png", 128, false, false, TextureImporterFormat.BC7);
         }
+        // Remastered high-res combat VFX & elemental flipbook textures
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_swordslash.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_swtrail.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_swtrail2.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/weapon_trail.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/hit_c.png", 1024, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/hit_f.png", 1024, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/hit_t.png", 1024, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/att_elec.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_lightning.png", 1024, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_firepillar1.png", 1024, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_icespear.png", 512, false, true, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_crack.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/ef_circle1.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/blood_split.png", 512, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/pt_slash.png", 256, true, false, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture("Assets/_Project/Art/Textures/pt_ring.png", 256, true, false, TextureImporterFormat.BC7);
+
         ConfigureStandaloneTexture("Assets/_Project/Settings/Icons/app_icon_512.png", 512, true, false, TextureImporterFormat.RGBA32);
         ConfigureStandaloneTexture(WeaponAtlasTexPath, 512, false, true, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture(ProgressionAtlasTexPath, 512, false, true, TextureImporterFormat.BC7);
         ConfigureStandaloneTexture(LegendaryAtlasTexPath, 512, false, true, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture(GeneralAtlasTexPath, 512, false, true, TextureImporterFormat.BC7);
     }
 
     private static void ConfigureStandaloneTexture(string assetPath, int maxSize, bool alphaIsTrans, bool mipmaps, TextureImporterFormat fmt)
@@ -273,6 +304,27 @@ public static class ApplyRemasterArtAssets
         int updated = 0;
         updated += BindWeaponGroup(new[] { 0, 1, 2 }, weaponMat);
 
+        Texture2D progAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(ProgressionAtlasTexPath);
+        Texture2D progNorm = AssetDatabase.LoadAssetAtPath<Texture2D>(ProgressionAtlasNormalPath);
+        if (progAlb != null && progNorm != null)
+        {
+            Material progMat = AssetDatabase.LoadAssetAtPath<Material>(ProgressionHdMatPath);
+            if (progMat == null)
+            {
+                progMat = new Material(shader);
+                AssetDatabase.CreateAsset(progMat, ProgressionHdMatPath);
+            }
+            progMat.shader = shader;
+            progMat.SetTexture("_MainTex", progAlb);
+            progMat.SetTexture("_BumpMap", progNorm);
+            if (progMat.HasProperty("_BumpScale"))
+            {
+                progMat.SetFloat("_BumpScale", 1.0f);
+            }
+            EditorUtility.SetDirty(progMat);
+            updated += BindWeaponGroup(new[] { 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 }, progMat);
+        }
+
         Texture2D legAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(LegendaryAtlasTexPath);
         Texture2D legNorm = AssetDatabase.LoadAssetAtPath<Texture2D>(LegendaryAtlasNormalPath);
         if (legAlb != null && legNorm != null)
@@ -293,15 +345,51 @@ public static class ApplyRemasterArtAssets
             EditorUtility.SetDirty(legMat);
             updated += BindWeaponGroup(new[] { 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 }, legMat);
         }
+
+        Texture2D genAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(GeneralAtlasTexPath);
+        Texture2D genNorm = AssetDatabase.LoadAssetAtPath<Texture2D>(GeneralAtlasNormalPath);
+        if (genAlb != null && genNorm != null)
+        {
+            Material genMat = AssetDatabase.LoadAssetAtPath<Material>(GeneralHdMatPath);
+            if (genMat == null)
+            {
+                genMat = new Material(shader);
+                AssetDatabase.CreateAsset(genMat, GeneralHdMatPath);
+            }
+            genMat.shader = shader;
+            genMat.SetTexture("_MainTex", genAlb);
+            genMat.SetTexture("_BumpMap", genNorm);
+            if (genMat.HasProperty("_BumpScale"))
+            {
+                genMat.SetFloat("_BumpScale", 1.0f);
+            }
+            EditorUtility.SetDirty(genMat);
+            string[] generalNames = new[]
+            {
+                "wp_general1", "wp_general2", "wp_general3", "wp_general4",
+                "wp_general6", "wp_general7", "wp_general8", "wp_general_staff"
+            };
+            updated += BindNamedWeapons(generalNames, genMat);
+        }
         return updated;
     }
 
     private static int BindWeaponGroup(int[] weaponIndices, Material targetMat)
     {
-        int updated = 0;
-        foreach (int i in weaponIndices)
+        string[] names = new string[weaponIndices.Length];
+        for (int idx = 0; idx < weaponIndices.Length; idx++)
         {
-            string fbxPath = $"{WeaponModelsFolder}/wp_{i}_hd.fbx";
+            names[idx] = "wp_" + weaponIndices[idx];
+        }
+        return BindNamedWeapons(names, targetMat);
+    }
+
+    private static int BindNamedWeapons(string[] weaponNames, Material targetMat)
+    {
+        int updated = 0;
+        foreach (string baseName in weaponNames)
+        {
+            string fbxPath = $"{WeaponModelsFolder}/{baseName}_hd.fbx";
             ModelImporter mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
             if (mi == null)
             {
@@ -339,11 +427,11 @@ public static class ApplyRemasterArtAssets
 
             Bounds b = hdMesh.bounds;
             Debug.Log(
-                $"[ApplyRemasterArtAssets] wp_{i}_hd imported Mesh: verts={hdMesh.vertexCount}, tris={hdMesh.triangles.Length / 3}, " +
+                $"[ApplyRemasterArtAssets] {baseName}_hd imported Mesh: verts={hdMesh.vertexCount}, tris={hdMesh.triangles.Length / 3}, " +
                 $"UnityBounds X=[{b.min.x:F3},{b.max.x:F3}] Y=[{b.min.y:F3},{b.max.y:F3}] Z=[{b.min.z:F3},{b.max.z:F3}]"
             );
 
-            string prefabPath = $"Assets/_Project/Resources/wp_{i}.prefab";
+            string prefabPath = $"Assets/_Project/Resources/{baseName}.prefab";
             GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
             if (root != null)
             {
