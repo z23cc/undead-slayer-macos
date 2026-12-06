@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Pre-flight audit for the Unity 6 (6000.6.12f1) arm64-v8a Undead Slayer project.
+"""Pre-flight audit for the Unity 6 (6000.6.12f1) macOS ARM64 Undead Slayer project.
 
 Checks:
 1. All 20 scenes listed in ProjectSettings/EditorBuildSettings.asset exist.
-2. All MonoBehaviour / ScriptableObject m_Script GUID references across
+2. Meta & GUID integrity: zero duplicate GUIDs, zero orphaned .meta files,
+   and zero assets/folders missing a .meta file.
+3. All MonoBehaviour / ScriptableObject m_Script GUID references across
    .unity, .prefab, and .asset files resolve to a .cs file whose exact
    case-sensitive filename matches a MonoBehaviour/ScriptableObject class.
-3. No legacy Unity 3.5 particle components (!u!15, !u!87, !u!12, !u!26) or
+4. Unity 6 Assembly Definitions (.asmdef) are present.
+5. No legacy Unity 3.5 particle components (!u!15, !u!87, !u!12, !u!26) or
    removed GUILayer components (!u!92) remain.
-4. ARGB4444 texture channel fix marker (.argb4444_fixed) is present.
+6. ARGB4444 texture channel fix marker (.argb4444_fixed) is present.
 """
 
 import glob
@@ -32,6 +35,12 @@ LEGACY_PARTICLE_RE = re.compile(r"^--- !u!(?:15|87|12|26)\b", re.MULTILINE)
 GUILAYER_RE = re.compile(r"^--- !u!92\b", re.MULTILINE)
 SCENE_PATH_RE = re.compile(r"^\s*path:\s*(Assets/.+\.unity)\s*$", re.MULTILINE)
 
+REQUIRED_ASMDEFS = [
+    "Assets/Plugins/OfflineBilling/UndeadSlayer.Plugins.OfflineBilling.asmdef",
+    "Assets/_Project/Scripts/Runtime/UndeadSlayer.Runtime.asmdef",
+    "Assets/_Project/Scripts/Editor/UndeadSlayer.Editor.asmdef",
+]
+
 
 def main() -> int:
     errors = 0
@@ -47,14 +56,63 @@ def main() -> int:
     else:
         print(f"[OK]   Build scenes verified: {len(scenes)}/20")
 
-    # 2. Index all .meta GUIDs
+    # 2. Index all .meta GUIDs and verify meta integrity
     guid_to_path = {}
-    for meta in glob.glob(os.path.join(ASSETS_DIR, "**", "*.meta"), recursive=True):
-        m = GUID_RE.search(open(meta, encoding="utf-8", errors="replace").read())
-        if m:
-            guid_to_path[m.group(1)] = meta[:-5]
+    duplicate_guids = []
+    orphan_metas = []
+    missing_metas = []
 
-    # 3. Audit all m_Script references & legacy particle headers
+    for meta in sorted(glob.glob(os.path.join(ASSETS_DIR, "**", "*.meta"), recursive=True)):
+        target = meta[:-5]
+        if not os.path.exists(target):
+            orphan_metas.append(os.path.relpath(meta, PROJECT_ROOT))
+            continue
+        m = GUID_RE.search(open(meta, encoding="utf-8", errors="replace").read())
+        if not m:
+            print(f"[FAIL] Missing guid field in: {os.path.relpath(meta, PROJECT_ROOT)}")
+            errors += 1
+            continue
+        g = m.group(1)
+        if g in guid_to_path:
+            duplicate_guids.append((g, os.path.relpath(guid_to_path[g], PROJECT_ROOT), os.path.relpath(target, PROJECT_ROOT)))
+        else:
+            guid_to_path[g] = target
+
+    for dp, dns, fns in os.walk(ASSETS_DIR):
+        for dn in dns:
+            if dn.startswith(".") or dn.endswith("~"):
+                continue
+            p = os.path.join(dp, dn)
+            if not os.path.exists(p + ".meta"):
+                missing_metas.append(os.path.relpath(p, PROJECT_ROOT))
+        for fn in fns:
+            if fn.endswith(".meta") or fn.startswith(".") or fn.endswith("~"):
+                continue
+            p = os.path.join(dp, fn)
+            if not os.path.exists(p + ".meta"):
+                missing_metas.append(os.path.relpath(p, PROJECT_ROOT))
+
+    if duplicate_guids:
+        print(f"[FAIL] Duplicate GUIDs detected: {duplicate_guids[:5]}")
+        errors += len(duplicate_guids)
+    if orphan_metas:
+        print(f"[FAIL] Orphan .meta files detected: {orphan_metas[:5]}")
+        errors += len(orphan_metas)
+    if missing_metas:
+        print(f"[FAIL] Missing .meta files for: {missing_metas[:5]}")
+        errors += len(missing_metas)
+    if not duplicate_guids and not orphan_metas and not missing_metas:
+        print(f"[OK]   Meta & GUID integrity verified: {len(guid_to_path)} entries (0 duplicates, 0 orphans, 0 missing)")
+
+    # 3. Check Assembly Definitions (.asmdef)
+    missing_asmdefs = [p for p in REQUIRED_ASMDEFS if not os.path.exists(os.path.join(PROJECT_ROOT, p))]
+    if missing_asmdefs:
+        print(f"[FAIL] Missing Assembly Definitions: {missing_asmdefs}")
+        errors += len(missing_asmdefs)
+    else:
+        print(f"[OK]   Assembly Definitions verified: {len(REQUIRED_ASMDEFS)}/{len(REQUIRED_ASMDEFS)}")
+
+    # 4. Audit all m_Script references & legacy particle/GUILayer headers
     used_guids = {}
     legacy_hits = []
     guilayer_hits = []
@@ -109,7 +167,7 @@ def main() -> int:
     else:
         print("[OK]   Obsolete GUILayer components remaining: 0")
 
-    # 4. Check ARGB4444 texture marker
+    # 5. Check ARGB4444 texture marker
     marker = os.path.join(PROJECT_ROOT, ".argb4444_fixed")
     if os.path.exists(marker):
         print("[OK]   ARGB4444 channel fix marker present (.argb4444_fixed)")

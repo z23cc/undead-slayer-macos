@@ -1,7 +1,7 @@
 # 存档键名对照表（SaveKeys / PlayerPrefs）
 
 原版《亡灵杀手》将核心数值以 `n03` ~ `n47` 加密存储在 `PlayerPrefs`（通过 `Crypto.Save_int_key` / `Crypto.Load_int_key` 及 `PlayerPrefsX`）。
-现已在 `Assets/Scripts/Assembly-CSharp/SaveKeys.cs` 中建立等价常量映射（底层键名字符串保持 100% 不变，完全兼容原存档）：
+现已在 `Assets/_Project/Scripts/Runtime/Core/SaveKeys.cs` 中建立等价常量映射（底层键名字符串保持 100% 不变，完全兼容原存档）：
 
 | 原始键名 | 常量名 (`SaveKeys.*`) | 类型 | 初始值 | 含义说明 |
 | :--- | :--- | :--- | :--- | :--- |

@@ -19,8 +19,8 @@ import tempfile
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_FILES = [
-    os.path.join(PROJECT_ROOT, "Assets", "Font", "KE_12.otf"),
-    os.path.join(PROJECT_ROOT, "Assets", "Font", "KE_bold_14.otf"),
+    os.path.join(PROJECT_ROOT, "Assets", "_Project", "Art", "Fonts", "KE_12.otf"),
+    os.path.join(PROJECT_ROOT, "Assets", "_Project", "Art", "Fonts", "KE_bold_14.otf"),
 ]
 
 
@@ -29,12 +29,12 @@ def collect_codepoints() -> set[int]:
 
     # 1. Scan all project text/script/scene/prefab files
     patterns = [
-        "Assets/Scripts/**/*.cs",
+        "Assets/_Project/Scripts/**/*.cs",
         "Assets/Plugins/**/*.cs",
-        "Assets/Scene/*.unity",
-        "Assets/GameObject/*.prefab",
-        "Assets/Resources/**/*.prefab",
-        "Assets/Resources/**/*.txt",
+        "Assets/_Project/Scenes/**/*.unity",
+        "Assets/_Project/Prefabs/**/*.prefab",
+        "Assets/_Project/Resources/**/*.prefab",
+        "Assets/_Project/Resources/**/*.txt",
     ]
     for pat in patterns:
         for path in glob.glob(os.path.join(PROJECT_ROOT, pat), recursive=True):

@@ -304,7 +304,7 @@ def migrate_all_particles():
 
 
 def migrate_csharp_scripts():
-    cs_files = glob.glob(os.path.join(PROJ, "Assets", "Scripts", "**", "*.cs"), recursive=True)
+    cs_files = glob.glob(os.path.join(PROJ, "Assets", "_Project", "Scripts", "Runtime", "**", "*.cs"), recursive=True)
     # Skip our own new LegacyParticleEmitter.cs and already-rewritten files
     skip = {"LegacyParticleEmitter.cs", "UI_Ready.cs", "FPS.cs", "PaymentManager.cs"}
     changed = 0
@@ -362,7 +362,7 @@ def migrate_csharp_scripts():
 
 
 def upgrade_bump_spec_shader():
-    p = os.path.join(PROJ, "Assets", "Shader", "Mobile-BumpSpec.shader")
+    p = os.path.join(PROJ, "Assets", "_Project", "Art", "Shaders", "Mobile-BumpSpec.shader")
     if os.path.exists(p):
         content = """Shader "Mobile/Bumped Specular" {
 Properties {

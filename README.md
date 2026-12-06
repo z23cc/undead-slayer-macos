@@ -40,37 +40,68 @@
 
 ## 目录结构
 
+遵循 **Unity 6（6000.x）官方标准工程结构**：全部自研资产收归 `Assets/_Project/` 与第三方/兼容插件 `Assets/Plugins/` 隔离，脚本按职责分层并通过 Assembly Definitions（`.asmdef`）管理编译边界，根目录配备标准 `.gitignore` / `.gitattributes`（含 UnityYAMLMerge）/ `.editorconfig`。
+
 ```text
 undead-slayer-macos/
 ├── Assets/
-│   ├── Editor/
-│   │   └── BuildMacOS.cs                    # Unity 6 无头 macOS ARM64 (Metal) 构建脚本
-│   ├── Plugins/Assembly-CSharp-firstpass/   # 离线计费桩 (CmBillingAndroid.cs)
-│   ├── Resources/
-│   │   └── Shaders/RemasterPostFX.shader    # 轻量 3D 后处理 Shader (Bloom + CAS + 色彩分级)
-│   ├── Scripts/Assembly-CSharp/
-│   │   ├── DesktopPlatform.cs               # macOS 窗口/全屏快捷键、120Hz VSync 与提示条控制
-│   │   ├── VirtualGamepad.cs                # 桌面端键鼠 + 实体手柄输入与 EX QTE 提示
-│   │   ├── GraphicsRemaster.cs              # 实时高清画质重制总控与后处理挂载
-│   │   ├── ScreenAdapter.cs                 # 宽屏 3D 全视野与 3:2 居中 UI 适配
-│   │   ├── SaveBackup.cs                    # JSON 存档一键备份/恢复
-│   │   ├── RankingManager.cs                # 封印之洞离线本地排行榜
-│   │   └── ...                              # 全工程 100% 中文注释的战斗/养成/UI 脚本
-│   ├── Shader/                              # 重制 3D 光照头 (UndeadRemasterLighting.cginc) 及主力 Shader
-│   ├── Scene/                               # 全部 20 个游戏场景 (Ready ~ Ending)
-│   ├── Font/                                # Noto Sans SC 子集矢量字体 (KE_12 / KE_bold_14)
-│   ├── GameObject/ Texture2D/ AudioClip/ AnimationClip/ Mesh/ Material/
-│   └── link.xml
-├── Packages/                                # 精简 6 模块桌面端依赖清单
+│   ├── _Project/
+│   │   ├── Art/
+│   │   │   ├── Animations/                  # 全部 421 段角色/技能/过场动画 (.anim)
+│   │   │   ├── Fonts/                       # Noto Sans SC 子集矢量字体、位图数字字体与 OFL 协议
+│   │   │   ├── Materials/                   # 3D 与特效材质球 (.mat)
+│   │   │   ├── Meshes/                      # 3D 网格资产 (.asset)
+│   │   │   ├── Shaders/                     # 高清重制光照头 (UndeadRemasterLighting.cginc) 及主力 Shader
+│   │   │   ├── Textures/                    # 已修复通道的 2D/3D 贴图纹理 (.png)
+│   │   │   └── UI/                          # IMGUI 皮肤 (basic.guiskin)
+│   │   ├── Audio/
+│   │   │   ├── Music/                       # 背景音乐 (BGM)
+│   │   │   └── SFX/                         # 战斗/UI/角色音效
+│   │   ├── Prefabs/
+│   │   │   ├── Characters/                  # Boss、小怪及残骸预制体
+│   │   │   ├── Combat/                      # 投射物、召唤技与武器预制体
+│   │   │   ├── Environment/                 # 关卡地形、马战道路、建筑与载具
+│   │   │   ├── UI/                          # 关卡节点图标、方位箭头、伤害飘字与 UI 音效
+│   │   │   └── VFX/                         # 粒子与序列帧战斗特效、阴影
+│   │   ├── Resources/                       # 运行时 Resources.Load 动态加载资源
+│   │   │   └── Shaders/RemasterPostFX.shader # 轻量 3D 后处理 Shader (Bloom + CAS + 色彩分级)
+│   │   ├── Scenes/
+│   │   │   ├── Boot/                        # Ready / Intro / Loading / Loading2
+│   │   │   ├── Gameplay/                    # Stage / Stage_ride
+│   │   │   ├── Menus/                       # Map / Forge / Status / Skill / Pet / Archive / Result / Result_ride
+│   │   │   └── Story/                       # Story / Story_2~5 / Ending
+│   │   ├── Scripts/
+│   │   │   ├── Runtime/                     # 主运行时程序集 (UndeadSlayer.Runtime.asmdef)
+│   │   │   │   ├── AI/                      # Boss、敌兵、副将、马战与剧情 AI
+│   │   │   │   ├── Audio/                   # UI 与战斗打击音效
+│   │   │   │   ├── Camera/                  # 战斗/过场/地图/UI 摄像机控制
+│   │   │   │   ├── Combat/                  # 主角控制、武器、技能、弹幕与召唤技
+│   │   │   │   ├── Core/                    # DesktopPlatform / ScreenAdapter / GraphicsRemaster / SaveBackup / Crypto 等
+│   │   │   │   ├── Data/                    # 静态配置表 (DB_*)、双语文本表 (Language_*) 与数据结构
+│   │   │   │   ├── Gameplay/                # 刷怪、关卡流程、剧情、战宠、建筑与掉落
+│   │   │   │   ├── Input/                   # 桌面键鼠 + 实体手柄输入 (VirtualGamepad.cs)
+│   │   │   │   ├── UI/                      # 全场景 UI、HUD、背包、排行榜与弹窗
+│   │   │   │   └── VFX/                     # 特效、粒子、阴影与拖尾
+│   │   │   └── Editor/                      # 编辑器专用程序集 (UndeadSlayer.Editor.asmdef)
+│   │   │       └── Build/BuildMacOS.cs      # Unity 6 无头 macOS ARM64 (Metal) 构建脚本
+│   │   └── Settings/
+│   │       ├── Icons/app_icon_512.png       # 512×512 高清应用图标
+│   │       └── link.xml                     # Managed Code Stripping 保留清单
+│   └── Plugins/
+│       └── OfflineBilling/                  # 离线计费兼容桩 (UndeadSlayer.Plugins.OfflineBilling.asmdef)
+├── Packages/                                # 精简 6 模块桌面端 UPM 依赖清单
 ├── ProjectSettings/                         # Unity 6 macOS Metal 项目配置
 ├── tools/
 │   ├── build_macos.sh                       # 一键自检 + Unity 6 无头编译 + Ad-hoc 签名 + 启动
-│   ├── audit_scripts.py                     # 场景/预制体 GUID、旧粒子与 GUILayer 完整性自检
+│   ├── audit_scripts.py                     # 场景/GUID/.meta/.asmdef/旧组件完整性自检
 │   └── subset_fonts.py                      # 基于 hb-subset 的中文字体子集化脚本
 ├── docs/
 │   ├── CODE_ARCHITECTURE.md                 # 全工程脚本架构与模块索引
 │   ├── SAVE_KEYS.md                         # 存档键名完整对照表
-│   └── PORTING_NOTES.md                     # 迁移、高清重制与 macOS 桌面化记录
+│   └── PORTING_NOTES.md                     # 迁移、高清重制、桌面化与目录标准化记录
+├── .editorconfig                            # 统一编码与缩进规范
+├── .gitattributes                           # Unity YAML Smart Merge 与二进制行尾规范
+├── .gitignore                               # Unity 6 标准忽略清单
 └── .argb4444_fixed                          # 贴图通道修复防重入标记（勿删）
 ```
 

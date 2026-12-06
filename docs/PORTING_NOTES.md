@@ -133,6 +133,16 @@
    - 新增 `DesktopPlatform.cs`（120Hz VSync、`Cmd+F` / `F11` / `Alt+Enter` 无边框全屏切换、`H` 隐藏底部键位条）。
    - 重构 `VirtualGamepad.cs`、`Cha_Control.cs`、`Icon_Skill.cs`、`UI_map.cs`、`Login_again.cs` 与 `UI_Ingame_GUI.cs`：支持 `WASD` 移动、`Space/Shift/右键` 闪避与跳马、`J` 长按 EX 蓄力及金色 QTE 追击提示、`K/E` 擒拿、`1~5` 技能、`Q` 副将、`R/F` 战宠、大地图滚轮缩放以及 `Esc` 暂停/恢复切换。
 
+---
+
+## 11. Unity 6 标准项目目录重构与程序集模块化
+彻底清除 AssetRipper 导出残留的旧目录命名（`AnimationClip/`、`AudioClip/`、`GameObject/`、`MonoBehaviour/`、`Texture2D/`、`Scripts/Assembly-CSharp/`、`Plugins/Assembly-CSharp-firstpass/` 等），升级为标准 Unity 6（`6000.x`）工程架构：
+1. **顶层隔离**：`Assets/` 根目录仅保留 `_Project/`（全部自研资产，下划线置顶）与 `Plugins/`（外部/离线兼容层），消除所有松散顶层文件。
+2. **语义分层与零 GUID 损失**：全部 2,320 项资产连同 `.meta` 原子迁移至 `Art/`（`Animations`/`Fonts`/`Materials`/`Meshes`/`Shaders`/`Textures`/`UI`）、`Audio/`（`Music`/`SFX`）、`Prefabs/`（`Characters`/`Combat`/`Environment`/`UI`/`VFX`）、`Resources/`（内部相对路径 100% 保持兼容）、`Scenes/`（`Boot`/`Gameplay`/`Menus`/`Story`）、`Scripts/`（`Runtime/*` + `Editor/Build`）与 `Settings/`（`Icons`/`link.xml`）。
+3. **Assembly Definitions（`.asmdef`）模块化**：建立 `UndeadSlayer.Plugins.OfflineBilling`、`UndeadSlayer.Runtime` 与 `UndeadSlayer.Editor` 三层显式程序集边界，并同步更新 `Assets/_Project/Settings/link.xml`、`ProjectSettings/EditorBuildSettings.asset` 及 `tools/` 脚本。
+4. **工程规范文件**：补齐标准 Unity 6 `.gitattributes`（含 `UnityYAMLMerge` 规则与二进制保护）、`.editorconfig` 及完整 `.gitignore`。
+
+
 
 
 

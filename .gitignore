@@ -1,22 +1,32 @@
 # ==============================================================================
-# Complete Unity 6 (6000.6) project (clone & build directly)
-# Excludes compiled build artifacts, native binaries, Unity caches & IDE files
+# Standard Unity 6 (6000.x) .gitignore
+# Excludes generated Unity caches, build outputs, native binaries & IDE files
 # ==============================================================================
 
 # Unity generated directories & local caches
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
-/.utmp/
 /[Bb]uild/
 /[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
+/[Ee]xportedObj/
+/.utmp/
+/.consulo/
+
+# Unity Asset Store Tools & Addressables build artifacts
+/[Aa]ssets/AssetStoreTools*
+/[Aa]ssets/AddressableAssetsData/*/*.bin*
+/[Aa]ssets/StreamingAssets/aa.meta
+/[Aa]ssets/StreamingAssets/aa/*
+
+# Machine-local Package Manager cache
 ProjectSettings/PackageManagerSettings.asset
 
-# Compiled outputs & native binaries (never commit built packages / libraries)
+# Compiled outputs & native binaries
 *.apk
 *.aab
 *.so
@@ -28,6 +38,7 @@ ProjectSettings/PackageManagerSettings.asset
 *.exe
 *.unitypackage
 *.app
+*.stackdump
 
 # Visual Studio / Rider / VS Code generated files
 .vscode/

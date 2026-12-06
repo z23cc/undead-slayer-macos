@@ -1,29 +1,32 @@
-# 亡灵杀手 64 位工程代码架构与脚本索引
+# 亡灵杀手 macOS Unity 6 工程代码架构与脚本索引
 
-本工程所有 Unity C# 核心脚本均已完成可读性重构：
-- 全部 45 个加密存档键（`n03`～`n47`）已映射为语义常量 [`SaveKeys.cs`](../Assets/Scripts/Assembly-CSharp/SaveKeys.cs)（详见 [SAVE_KEYS.md](SAVE_KEYS.md)）。
-- 全部 232 个核心逻辑脚本中的反编译通用局部变量（`num`/`num2`/`array`/`intArray`/`flag`/`gameObject2` 等）均已按上下文语义重命名为可读的英文 camelCase 标识，并补充了中文 XML 注释与行内说明。
-- 严格保留原有类名、序列化字段名、方法签名与运行时逻辑，确保与全部 20 个场景、152 个 Prefab 及动画事件 100% 兼容。
+本工程所有 Unity C# 核心脚本均已完成可读性重构与 Unity 6 标准目录模块化：
+- 运行时脚本统一归档于 `Assets/_Project/Scripts/Runtime/`（由 `UndeadSlayer.Runtime.asmdef` 编译），按 `AI/`、`Audio/`、`Camera/`、`Combat/`、`Core/`、`Data/`、`Gameplay/`、`Input/`、`UI/`、`VFX/` 10 个子模块组织。
+- 编辑器构建脚本隔离于 `Assets/_Project/Scripts/Editor/`（`UndeadSlayer.Editor.asmdef`，仅限 Editor 平台），离线计费桩隔离于 `Assets/Plugins/OfflineBilling/`（`UndeadSlayer.Plugins.OfflineBilling.asmdef`）。
+- 全部 45 个加密存档键（`n03`～`n47`）已映射为语义常量 [`SaveKeys.cs`](../Assets/_Project/Scripts/Runtime/Core/SaveKeys.cs)（详见 [SAVE_KEYS.md](SAVE_KEYS.md)）。
+- 全部核心逻辑脚本中的反编译通用局部变量（`num`/`num2`/`array`/`intArray`/`flag`/`gameObject2` 等）均已按上下文语义重命名为可读的英文 camelCase 标识，并补充了中文 XML 注释与行内说明。
+- 严格保留原有类名、序列化字段名、方法签名与 `.meta` GUID，确保与全部 20 个场景、152 个 Prefab 及动画事件 100% 兼容。
 
 ## 0. 工程基础设施、离线桩与大型静态数据表
 
 | 文件 | 职责说明 |
 | :--- | :--- |
-| `Assets/Scripts/Assembly-CSharp/SaveKeys.cs` | 45 个 `n03`～`n47` 存档混淆键的语义常量集中定义表 |
-| `Assets/Scripts/Assembly-CSharp/SaveBackup.cs` | 跨设备明文 JSON 存档一键备份与恢复工具（支持剪贴板与 `save_backup.json` 双通道，恢复时按新设备密钥重加密） |
-| `Assets/Scripts/Assembly-CSharp/ScreenAdapter.cs` | 现代全面屏与 SafeArea 适配工具（3:2 UI 安全视口、全屏 3D 战斗与过场宽高比自适应、4× MSAA / 防熄屏初始化） |
-| `Assets/Scripts/Assembly-CSharp/LegacyParticleEmitter.cs` | Unity 3.5 旧版粒子组件到 Shuriken `ParticleSystem` 的运行时兼容桥接 |
-| `Assets/Scripts/Assembly-CSharp/ScenarioData.cs` | 剧情对话数据结构 `struct scenario`（从 `Scenario.cs` 拆分以消除 macOS 大小写冲突） |
-| `Assets/Plugins/Assembly-CSharp-firstpass/CmBillingAndroid.cs` | 纯 C# 离线计费桩（屏蔽原移动咪咕/乐固/广告 Java SDK） |
-| `Assets/Plugins/Assembly-CSharp-firstpass/CmBillingAndroidDemo.cs` | 原移动计费 SDK 示例脚本（游戏主流程未挂载，仅保留接口兼容） |
-| `Assets/Plugins/Assembly-CSharp-firstpass/Properties/AssemblyInfo.cs` | `Assembly-CSharp-firstpass` 程序集元信息声明 |
-| `Assets/Editor/BuildAndroid64.cs` | Unity 6 无头构建 Android `arm64-v8a` IL2CPP APK 脚本（minSdk 26 / `stripEngineCode` / 自动清旧分片 / 图标绑定） |
-| `Assets/Editor/OptimizeAndroidAssets.cs` | Android 资产一键优化脚本（ASTC 4×4/6×6 硬件贴图压缩、BGM Streaming / 音效 Mono Vorbis、高清自适应图标） |
-| `Assets/Scripts/Assembly-CSharp/DB_Scenario.cs` | 全 90 关大地图剧情对话编排表（4,877 行纯数据） |
-| `Assets/Scripts/Assembly-CSharp/DB_Stage.cs` | 关卡波次、怪物配置与地图地形数据表（1,003 行纯数据） |
-| `Assets/Scripts/Assembly-CSharp/Language.cs` | 中/英双语主界面与系统提示文本表（817 行纯数据） |
-| `Assets/Scripts/Assembly-CSharp/Language_Scenario.cs` | 中/英双语剧情对白文本表（907 行纯数据） |
-| `Assets/Scripts/Assembly-CSharp/Language_Name.cs` | 中/英双语武将、关卡、装备与道具名称表（225 行纯数据） |
+| `Assets/_Project/Scripts/Runtime/Core/DesktopPlatform.cs` | macOS 桌面窗口/全屏快捷键（`Cmd+F`/`F11`/`Alt+Enter`）、120Hz VSync 与键位提示条显隐控制 |
+| `Assets/_Project/Scripts/Runtime/Input/VirtualGamepad.cs` | 桌面端键鼠 + 实体手柄输入适配与 EX QTE 追击提示 |
+| `Assets/_Project/Scripts/Runtime/Core/GraphicsRemaster.cs` | 实时高清画质重制总控、全局 Shader 参数与 3D 后处理管线挂载 |
+| `Assets/_Project/Scripts/Runtime/Core/SaveKeys.cs` | 45 个 `n03`～`n47` 存档混淆键的语义常量集中定义表 |
+| `Assets/_Project/Scripts/Runtime/Core/SaveBackup.cs` | 跨设备明文 JSON 存档一键备份与恢复工具（支持剪贴板与 `save_backup.json` 双通道，恢复时按新设备密钥重加密） |
+| `Assets/_Project/Scripts/Runtime/Core/ScreenAdapter.cs` | 宽屏与 Retina 显示适配工具（3:2 UI 安全视口、全屏 3D 战斗与过场宽高比自适应、4× MSAA 初始化） |
+| `Assets/_Project/Scripts/Runtime/Core/LegacyParticleEmitter.cs` | Unity 3.5 旧版粒子组件到 Shuriken `ParticleSystem` 的运行时兼容桥接 |
+| `Assets/_Project/Scripts/Runtime/Data/ScenarioData.cs` | 剧情对话数据结构 `struct scenario`（从 `Scenario.cs` 拆分以消除 macOS 大小写冲突） |
+| `Assets/Plugins/OfflineBilling/CmBillingAndroid.cs` | 纯 C# 离线计费桩（屏蔽原移动咪咕/乐固/广告 Java SDK） |
+| `Assets/Plugins/OfflineBilling/CmBillingAndroidDemo.cs` | 原移动计费 SDK 示例脚本（游戏主流程未挂载，仅保留接口兼容） |
+| `Assets/_Project/Scripts/Editor/Build/BuildMacOS.cs` | Unity 6 无头构建原生 Apple Silicon macOS ARM64 (Metal) `.app` 的构建脚本 |
+| `Assets/_Project/Scripts/Runtime/Data/DB_Scenario.cs` | 全 90 关大地图剧情对话编排表（4,877 行纯数据） |
+| `Assets/_Project/Scripts/Runtime/Data/DB_Stage.cs` | 关卡波次、怪物配置与地图地形数据表（1,003 行纯数据） |
+| `Assets/_Project/Scripts/Runtime/Data/Language.cs` | 中/英双语主界面与系统提示文本表（817 行纯数据） |
+| `Assets/_Project/Scripts/Runtime/Data/Language_Scenario.cs` | 中/英双语剧情对白文本表（907 行纯数据） |
+| `Assets/_Project/Scripts/Runtime/Data/Language_Name.cs` | 中/英双语武将、关卡、装备与道具名称表（225 行纯数据） |
 
 ## 1. 世界地图与大地图交互（World Map）
 
