@@ -33,6 +33,16 @@ public static class CombatTelegraphAndFlash
 		public float lastUpdatedAt;
 	}
 
+	private struct PulseRingEntry
+	{
+		public GameObject obj;
+		public MeshRenderer mr;
+		public float elapsed;
+		public float duration;
+		public float maxRadius;
+		public Color baseColor;
+	}
+
 	private static TelegraphFlashRunner runner;
 
 	private static Mesh discMesh;
@@ -46,6 +56,8 @@ public static class CombatTelegraphAndFlash
 	private static readonly Dictionary<Transform, TelegraphVisual> activeTelegraphs = new Dictionary<Transform, TelegraphVisual>(16);
 
 	private static readonly List<FlashEntry> activeFlashes = new List<FlashEntry>(32);
+
+	private static readonly List<PulseRingEntry> activePulses = new List<PulseRingEntry>(12);
 
 	private static readonly List<Transform> cleanupKeys = new List<Transform>(16);
 
@@ -223,8 +235,45 @@ public static class CombatTelegraphAndFlash
 		}
 	}
 
+	/// <summary>
+	/// 在地面生成一道向外扩散淡出的战魂冲击波光环（供双重神力「天雷切刃」「残影崩山」「聚魂秘法·极」等爆发反馈）。
+	/// </summary>
+	public static void SpawnPulseRing(Vector3 worldCenter, float maxRadius, Color color, float duration = 0.36f)
+	{
+		EnsureRunner();
+		EnsureAssets();
+		GameObject go = new GameObject("__DuoPulseRing");
+		go.transform.position = new Vector3(worldCenter.x, 0.032f, worldCenter.z);
+		float r = Mathf.Clamp(maxRadius, 0.35f, 5.5f);
+		go.transform.localScale = new Vector3(r * 0.25f, 1f, r * 0.25f);
+		MeshFilter mf = go.AddComponent<MeshFilter>();
+		mf.sharedMesh = ringMesh;
+		MeshRenderer mr = go.AddComponent<MeshRenderer>();
+		mr.sharedMaterial = sharedTelegraphMat;
+		mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+		mr.receiveShadows = false;
+		SetRendererColor(mr, color);
+		activePulses.Add(new PulseRingEntry
+		{
+			obj = go,
+			mr = mr,
+			elapsed = 0f,
+			duration = Mathf.Clamp(duration, 0.14f, 0.9f),
+			maxRadius = r,
+			baseColor = color
+		});
+	}
+
 	public static void ClearAll()
 	{
+		for (int i = 0; i < activePulses.Count; i++)
+		{
+			if (activePulses[i].obj != null)
+			{
+				Object.Destroy(activePulses[i].obj);
+			}
+		}
+		activePulses.Clear();
 		for (int i = 0; i < activeFlashes.Count; i++)
 		{
 			if (activeFlashes[i].renderer != null)
@@ -422,6 +471,33 @@ public static class CombatTelegraphAndFlash
 				{
 					ApplyFlashValue(e.renderer, Mathf.Clamp01(e.remaining / e.duration));
 					activeFlashes[i] = e;
+				}
+			}
+
+			for (int i = activePulses.Count - 1; i >= 0; i--)
+			{
+				PulseRingEntry p = activePulses[i];
+				if (p.obj == null)
+				{
+					activePulses.RemoveAt(i);
+					continue;
+				}
+				p.elapsed += dt;
+				float t = Mathf.Clamp01(p.elapsed / p.duration);
+				if (t >= 1f)
+				{
+					Destroy(p.obj);
+					activePulses.RemoveAt(i);
+				}
+				else
+				{
+					float eased = 1f - (1f - t) * (1f - t);
+					float curR = Mathf.Lerp(p.maxRadius * 0.22f, p.maxRadius, eased);
+					p.obj.transform.localScale = new Vector3(curR, 1f, curR);
+					Color c = p.baseColor;
+					c.a *= (1f - t);
+					SetRendererColor(p.mr, c);
+					activePulses[i] = p;
 				}
 			}
 

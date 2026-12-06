@@ -153,6 +153,11 @@ public static class ApplyRemasterArtAssets
             ConfigureStandaloneTexture($"Assets/_Project/Resources/portrait_boss{b}.png", 1024, true, false, TextureImporterFormat.BC7);
         }
         ConfigureStandaloneTexture("Assets/_Project/Resources/prt_cha.png", 256, true, false, TextureImporterFormat.BC7);
+        string[] npcPortraits = new[] { "cc_cha0", "cc_shop", "cc_skill", "cc_pet", "cc_archive", "cc_yun0" };
+        foreach (string npc in npcPortraits)
+        {
+            ConfigureStandaloneTexture($"Assets/_Project/Resources/{npc}.png", 1024, true, false, TextureImporterFormat.BC7);
+        }
         for (int s = 1; s <= 20; s++)
         {
             ConfigureStandaloneTexture($"Assets/_Project/Resources/sk_{s}.png", 128, false, false, TextureImporterFormat.BC7);
@@ -286,7 +291,7 @@ public static class ApplyRemasterArtAssets
                 legMat.SetFloat("_BumpScale", 1.0f);
             }
             EditorUtility.SetDirty(legMat);
-            updated += BindWeaponGroup(new[] { 16, 17, 18, 25 }, legMat);
+            updated += BindWeaponGroup(new[] { 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 }, legMat);
         }
         return updated;
     }

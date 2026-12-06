@@ -529,6 +529,35 @@ public class AI_Enemy01 : MonoBehaviour
 		}
 	}
 
+	public bool IsAlive
+	{
+		get { return life && hp > 0; }
+	}
+
+	/// <summary>战魂双重神力范围爆发伤害结算（供「天雷切刃」「聚魂极意」冲击波调用）。</summary>
+	public void ApplyDuoAoEDamage(int rawDamage)
+	{
+		if (!life || rawDamage <= 0)
+		{
+			return;
+		}
+		hp -= (short)rawDamage;
+		CombatTelegraphAndFlash.TriggerHitFlash(monrender, 0.055f);
+		CombatEnhancements.RegisterHit(rawDamage, true, false, hp <= 0);
+		if (script_monEf != null)
+		{
+			script_monEf.SetDamageNum(mytransform.position, (short)rawDamage, Vector3.up);
+		}
+		if (script_hpbar != null)
+		{
+			script_hpbar.Damaged(maxhp, hp, mytransform, hpbar_height, -1);
+		}
+		if (hp <= 0 && life)
+		{
+			Dead(2);
+		}
+	}
+
 	/// <summary>
 	/// 播放召唤出场动画，期间切换至 Layer 10 免疫受击并在 1.5 秒后激活战斗状态。
 	/// </summary>

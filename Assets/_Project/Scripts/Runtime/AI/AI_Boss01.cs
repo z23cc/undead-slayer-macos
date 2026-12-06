@@ -243,6 +243,46 @@ public class AI_Boss01 : MonoBehaviour
 		}
 	}
 
+	/// <summary>按最大架势比例削减 Boss 架势槽（供双重神力「残影崩山」调用）。</summary>
+	public void ApplyPoisePercentDamage(float ratio)
+	{
+		if (!life || isBroken || ratio <= 0f)
+		{
+			return;
+		}
+		ApplyPoiseDamage(poiseMax * Mathf.Clamp01(ratio));
+	}
+
+	/// <summary>战魂双重神力范围爆发伤害结算（无碰撞层依赖，直接触发受击闪白、架势削减与血条/伤害飘字）。</summary>
+	public void ApplyDuoAoEDamage(int rawDamage, float poiseDamage)
+	{
+		if (!life || rawDamage <= 0)
+		{
+			return;
+		}
+		float breakMul = isBroken ? 1.5f : 1f;
+		int finalDmg = Mathf.Max(1, Mathf.RoundToInt(rawDamage * breakMul));
+		hp -= (short)finalDmg;
+		CombatTelegraphAndFlash.TriggerHitFlash(monrender, 0.065f);
+		if (poiseDamage > 0f)
+		{
+			ApplyPoiseDamage(poiseDamage);
+		}
+		CombatEnhancements.RegisterHit(finalDmg, true, true, hp <= 0);
+		if (script_monEf != null)
+		{
+			script_monEf.SetDamageNum(mytransform.position, (short)finalDmg, Vector3.up);
+		}
+		if (script_hpbar != null)
+		{
+			script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
+		}
+		if (hp <= 0 && life)
+		{
+			Dead(2);
+		}
+	}
+
 	/// <summary>
 	/// 缓存常用组件引用（Transform、Animation、AudioSource）。
 	/// </summary>

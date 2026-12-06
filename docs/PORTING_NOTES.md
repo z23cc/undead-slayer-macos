@@ -243,6 +243,18 @@
 3. **Blender 5.2 精雕 4 把传说级 3D 武器（`tools/blender/forge_legendary_weapons.py`）**：
    - 新增独立传说级金属/魔钢/皇金/红缨 PBR 漫反射+法线图集（`wp_legendary_atlas`），重铸 `wp_16`（魔神对剑，480 tris）、`wp_17`（双头龙珍刃，416 tris，精准还原双端对称结构）、`wp_18`（黑作偃月大刀，320 tris，精准还原下垂弧刃）与终局神器 `wp_25`（明王圣剑，448 tris），全 7 把 Blender 武器导入 Unity 轴向与握柄误差 ≤ 2mm，并由 `ProjectIntegrityTests` 自动化回归覆盖。
 
+---
+
+## 19. 高水准美术迭代里程碑 3（6 位核心 NPC/主角立绘、全 10 把传说武器 Blender 完工与 4 种战魂「双重神力」质变联动）
+1. **核心功能/剧情 NPC 与主角半身立绘统一重绘（`tools/process_remaster_art_m3.py`）**：
+   - 完成 6 位高频核心角色暗黑水墨厚涂透明立绘：`cc_cha0`（主角夏侯惇）、`cc_shop`（女铁匠）、`cc_skill`（白发剑圣技能师）、`cc_pet`（驯宠师）、`cc_archive`（图鉴少女与熊猫玩偶）、`cc_yun0`（云夫人），全部 1024² RGBA `BC7` 零溢色透明抠图。
+2. **Blender 5.2 补齐剩余全部 6 把商店传说武器（`tools/blender/forge_remaining_legendaries.py`）**：
+   - 重铸 `wp_19`（七之刀）、`wp_20`（极云剑双弯钩）、`wp_21`（越王九天双月画戟）、`wp_22`（死印魔剑）、`wp_23`（太祖三刃皇拳剑）、`wp_24`（前轮魔枪），至此全部 3 大新手流派与全部 10 把商店传说武器（共 **13 把**）均为 Blender 高模 + 法线贴图 + 实时投影。
+3. **《黑帝斯》式 4 种「战魂双重神力」质变联动（`RogueliteBoons.cs` + `CombatTelegraphAndFlash.cs` + `CombatEnhancements.cs` + `Cha_Control.cs` + `AI_Boss01/Enemy01`）**：
+   - 集齐对应双赐福自动觉醒并弹出金色觉醒横幅 + HUD 双重徽章 + 战报汇总：`天雷切刃`（换武 360° 落雷新星冲击波）、`残影崩山`（极限闪避直碎 Boss 24% 架势）、`血怒无双`（25+ 连击增伤 +20% 且持续吸血回 SP）、`聚魂极意`（施放技能返还 +1 魂石并释放苍蓝魂波）。
+   - `ProjectIntegrityTests.cs` 扩充至 **17 项** EditMode 自动化测试，覆盖全 13 把 Blender 武器、6 位 NPC 立绘与双重神力解锁/倍率逻辑。
+
+
 
 
 

@@ -199,6 +199,8 @@ public static class CombatEnhancements
 
 	private static readonly HashSet<AI_Enemy01> trackedEnemies = new HashSet<AI_Enemy01>();
 
+	private static readonly List<AI_Enemy01> enemyAoEScratch = new List<AI_Enemy01>(32);
+
 	private static Cha_Control trackedHero;
 
 	private static float bossTrailRatio = 1f;
@@ -627,6 +629,69 @@ public static class CombatEnhancements
 			new Color(1.0f, 0.88f, 0.34f, 1f),
 			1.35f
 		);
+		RogueliteBoons.TriggerPerfectDodgeDuo(hero);
+		return true;
+	}
+
+	/// <summary>
+	/// 战魂双重神力范围伤害结算器（安全快照遍历当前战场敌人与 Boss，零 FindObjects 扫描）。
+	/// </summary>
+	public static int DealDuoAoE(Vector3 center, float radius, int rawDamage, float bossPoiseDamage)
+	{
+		if (rawDamage <= 0 || radius <= 0f)
+		{
+			return 0;
+		}
+		float rSq = radius * radius;
+		int hits = 0;
+		enemyAoEScratch.Clear();
+		foreach (AI_Enemy01 e in trackedEnemies)
+		{
+			if (e != null && e.IsAlive)
+			{
+				Vector3 d = e.transform.position - center;
+				d.y = 0f;
+				if (d.sqrMagnitude <= rSq)
+				{
+					enemyAoEScratch.Add(e);
+				}
+			}
+		}
+		for (int i = 0; i < enemyAoEScratch.Count; i++)
+		{
+			AI_Enemy01 e = enemyAoEScratch[i];
+			if (e != null && e.IsAlive)
+			{
+				e.ApplyDuoAoEDamage(rawDamage);
+				hits++;
+			}
+		}
+		enemyAoEScratch.Clear();
+
+		if (activeBoss != null && activeBoss.IsAlive)
+		{
+			Vector3 bd = activeBoss.transform.position - center;
+			bd.y = 0f;
+			if (bd.sqrMagnitude <= rSq * 1.25f)
+			{
+				activeBoss.ApplyDuoAoEDamage(rawDamage, bossPoiseDamage);
+				hits++;
+			}
+		}
+		return hits;
+	}
+
+	/// <summary>
+	/// 战魂双重神力「残影崩山」直接震碎当前 Boss 指定比例架势条，并释放金色冲击波环。
+	/// </summary>
+	public static bool ShatterActiveBossPoise(float ratio)
+	{
+		if (activeBoss == null || !activeBoss.IsAlive || activeBoss.IsBroken)
+		{
+			return false;
+		}
+		activeBoss.ApplyPoisePercentDamage(ratio);
+		CombatTelegraphAndFlash.SpawnPulseRing(activeBoss.transform.position, 2.4f, new Color(1.0f, 0.84f, 0.25f, 0.92f), 0.42f);
 		return true;
 	}
 
@@ -672,6 +737,7 @@ public static class CombatEnhancements
 				trackedHero.HealPercent(healRatio);
 			}
 		}
+		RogueliteBoons.TryTriggerCrimsonRampageHit(trackedHero, comboCount);
 		comboTimer = ComboTimeoutSec;
 		comboPopScale = isHeavy ? 1.38f : 1.18f;
 

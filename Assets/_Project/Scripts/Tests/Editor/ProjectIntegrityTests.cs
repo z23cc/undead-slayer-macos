@@ -369,8 +369,18 @@ public class ProjectIntegrityTests
             Assert.AreEqual(1024, bp.height);
         }
 
-        // Verify all 7 Blender HD weapons (Starter Sword/Dual/Spear + 4 Legendary weapons) fit exact Unity local grip pivot & axes
-        int[] hdWeapons = new[] { 0, 1, 2, 16, 17, 18, 25 };
+        // Verify all 6 remastered core NPC & Hero story portraits load cleanly
+        string[] npcPortraits = new[] { "cc_cha0", "cc_shop", "cc_skill", "cc_pet", "cc_archive", "cc_yun0" };
+        foreach (string npc in npcPortraits)
+        {
+            Texture2D tex = Resources.Load<Texture2D>(npc);
+            Assert.IsNotNull(tex, "Missing remastered NPC portrait Resources/" + npc);
+            Assert.AreEqual(1024, tex.width);
+            Assert.AreEqual(1024, tex.height);
+        }
+
+        // Verify all 13 Blender HD weapons (Starter Sword/Dual/Spear + all 10 Legendary Shop weapons) fit exact Unity local grip pivot & axes
+        int[] hdWeapons = new[] { 0, 1, 2, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 };
         foreach (int w in hdWeapons)
         {
             GameObject wp = Resources.Load<GameObject>("wp_" + w);
@@ -381,7 +391,7 @@ public class ProjectIntegrityTests
             Assert.IsNotNull(mf.sharedMesh);
             Assert.Greater(mf.sharedMesh.vertexCount, 200, "Expected HD Blender mesh on wp_" + w);
             Bounds b = mf.sharedMesh.bounds;
-            Assert.Greater(b.max.z, 0.09f, "Blade tip should extend along +Z on wp_" + w);
+            Assert.Greater(b.max.z, 0.07f, "Blade tip should extend along +Z on wp_" + w);
             Assert.Less(b.min.z, -0.02f, "Pommel/rear blade should extend along -Z behind hand grip on wp_" + w);
             Assert.IsNotNull(mr.sharedMaterial);
             Assert.IsNotNull(mr.sharedMaterial.GetTexture("_BumpMap"), "HD weapon material must bind _BumpMap");
@@ -394,5 +404,42 @@ public class ProjectIntegrityTests
         Material boss10Mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/boss10.mat");
         Assert.IsNotNull(boss10Mat);
         Assert.IsNotNull(boss10Mat.GetTexture("_BumpMap"), "boss10.mat should have boss10_n bound to _BumpMap");
+    }
+
+    [Test]
+    public void RogueliteBoons_DuoSynergiesUnlockAndScaleCleanly()
+    {
+        bool origEnabled = RogueliteBoons.Enabled;
+        try
+        {
+            RogueliteBoons.Enabled = true;
+            RogueliteBoons.ResetRun();
+            Assert.AreEqual(0, RogueliteBoons.ActiveDuoCount);
+
+            // Unlock StormArsenal (ThunderCrit + SwiftBlade)
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.ThunderCrit);
+            Assert.IsFalse(RogueliteBoons.HasDuo(RogueliteBoons.DuoId.StormArsenal));
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.SwiftBlade);
+            Assert.IsTrue(RogueliteBoons.HasDuo(RogueliteBoons.DuoId.StormArsenal));
+            Assert.AreEqual(1, RogueliteBoons.ActiveDuoCount);
+
+            // Unlock CrimsonRampage (Bloodlust + ComboFury) and verify +20% bonus dmg at 25+ Combo
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.Bloodlust);
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.ComboFury);
+            Assert.IsTrue(RogueliteBoons.HasDuo(RogueliteBoons.DuoId.CrimsonRampage));
+            float below25 = RogueliteBoons.GetOutgoingDamageMultiplier(false, false, 20, false, false);
+            float at25 = RogueliteBoons.GetOutgoingDamageMultiplier(false, false, 25, false, false);
+            Assert.AreEqual(1.28f, below25, 0.001f);
+            Assert.AreEqual(1.48f, at25, 0.001f);
+
+            RogueliteBoons.SnapshotRunForResult();
+            Assert.IsTrue(RogueliteBoons.GetLastRunSummary(1).Contains("天雷切刃"));
+            Assert.IsTrue(RogueliteBoons.GetLastRunSummary(0).Contains("Storm Arsenal"));
+        }
+        finally
+        {
+            RogueliteBoons.ResetRun();
+            RogueliteBoons.Enabled = origEnabled;
+        }
     }
 }

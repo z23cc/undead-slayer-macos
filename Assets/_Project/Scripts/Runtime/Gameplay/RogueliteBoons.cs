@@ -56,11 +56,59 @@ public static class RogueliteBoons
 		}
 	}
 
+	public enum DuoId
+	{
+		StormArsenal = 0,   // 天雷引 + 切刃绝影 -> 换武触发 360° 落雷新星
+		PhantomShatter = 1, // 残影追猎 + 崩山破甲 -> 极限闪避直接震碎 Boss 24% 架势
+		CrimsonRampage = 2, // 嗜血斩杀 + 无双战意 -> 25+ 连击命中吸血回 SP 且额外 +20% 伤害
+		SoulOverdrive = 3   // 聚魂秘法 + 疾风秘术 -> 施放技能返还 +1 魂石并释放魂能冲击波
+	}
+
+	public struct DuoDefinition
+	{
+		public DuoId id;
+		public BoonId boonA;
+		public BoonId boonB;
+		public string nameZh;
+		public string nameEn;
+		public string descZh;
+		public string descEn;
+
+		public DuoDefinition(DuoId duoId, BoonId a, BoonId b, string nZh, string nEn, string dZh, string dEn)
+		{
+			id = duoId;
+			boonA = a;
+			boonB = b;
+			nameZh = nZh;
+			nameEn = nEn;
+			descZh = dZh;
+			descEn = dEn;
+		}
+	}
+
 	public const int BoonCount = 12;
+
+	public const int DuoCount = 4;
 
 	private const int MaxStacksPerBoon = 3;
 
 	private const string PrefKey = "remaster_roguelite_boons";
+
+	private static readonly DuoDefinition[] DuoCatalog = new DuoDefinition[DuoCount]
+	{
+		new DuoDefinition(DuoId.StormArsenal, BoonId.ThunderCrit, BoonId.SwiftBlade,
+			"天雷切刃", "Storm Arsenal",
+			"切换武器触发 360° 天雷冲击波并大幅削韧。", "Swapping weapons unleashes a 360° lightning nova."),
+		new DuoDefinition(DuoId.PhantomShatter, BoonId.PhantomCounter, BoonId.PoiseCrusher,
+			"残影崩山", "Phantom Shatter",
+			"极限闪避直接震碎 Boss 24% 架势槽。", "Perfect Dodge shatters 24% of Boss Poise instantly."),
+		new DuoDefinition(DuoId.CrimsonRampage, BoonId.Bloodlust, BoonId.ComboFury,
+			"血怒无双", "Crimson Rampage",
+			"25 连击以上增伤 +20%，命中持续吸血并回 SP。", "25+ Combo: +20% dmg & melee hits siphon HP + SP."),
+		new DuoDefinition(DuoId.SoulOverdrive, BoonId.SoulHarvest, BoonId.QuickArts,
+			"聚魂极意", "Soul Overdrive",
+			"释放技能返还 1 魂石并爆裂苍蓝魂波（6s 冷却）。", "Skill cast refunds +1 Soul & releases a soul blast (6s CD).")
+	};
 
 	private static readonly BoonDefinition[] Catalog = new BoonDefinition[BoonCount]
 	{
@@ -105,6 +153,12 @@ public static class RogueliteBoons
 	private static bool isDraftOpen;
 
 	private static float lastThunderAt = -10f;
+
+	private static float lastCrimsonSiphonAt = -10f;
+
+	private static float lastSoulOverdriveAt = -10f;
+
+	private static float lastStormNovaAt = -10f;
 
 	private static float comboRegenTimer;
 
@@ -219,6 +273,33 @@ public static class RogueliteBoons
 		return Catalog[(int)id];
 	}
 
+	public static DuoDefinition GetDuoDefinition(DuoId id)
+	{
+		return DuoCatalog[(int)id];
+	}
+
+	public static bool HasDuo(DuoId id)
+	{
+		DuoDefinition d = DuoCatalog[(int)id];
+		return stacks[(int)d.boonA] > 0 && stacks[(int)d.boonB] > 0;
+	}
+
+	public static int ActiveDuoCount
+	{
+		get
+		{
+			int c = 0;
+			for (int i = 0; i < DuoCount; i++)
+			{
+				if (HasDuo((DuoId)i))
+				{
+					c++;
+				}
+			}
+			return c;
+		}
+	}
+
 	public static int GetStacks(BoonId id)
 	{
 		int idx = (int)id;
@@ -235,6 +316,9 @@ public static class RogueliteBoons
 		currentChoiceCount = 0;
 		isDraftOpen = false;
 		lastThunderAt = -10f;
+		lastCrimsonSiphonAt = -10f;
+		lastSoulOverdriveAt = -10f;
+		lastStormNovaAt = -10f;
 		comboRegenTimer = 0f;
 	}
 
@@ -265,6 +349,15 @@ public static class RogueliteBoons
 			{
 				sbZh.Append("x").Append(st);
 				sbEn.Append("x").Append(st);
+			}
+		}
+		for (int d = 0; d < DuoCount; d++)
+		{
+			if (HasDuo((DuoId)d))
+			{
+				DuoDefinition duo = DuoCatalog[d];
+				sbZh.Append(" [双重:").Append(duo.nameZh).Append("]");
+				sbEn.Append(" [Duo:").Append(duo.nameEn).Append("]");
 			}
 		}
 		lastRunBoonsSummaryZh = sbZh.ToString();
@@ -340,6 +433,11 @@ public static class RogueliteBoons
 			return;
 		}
 		BoonId chosen = currentChoices[choiceIndex];
+		bool[] hadDuoBefore = new bool[DuoCount];
+		for (int d = 0; d < DuoCount; d++)
+		{
+			hadDuoBefore[d] = HasDuo((DuoId)d);
+		}
 		GrantBoon(chosen);
 		isDraftOpen = false;
 		Time.timeScale = 1f;
@@ -356,12 +454,34 @@ public static class RogueliteBoons
 		}
 
 		int lang = PlayerPrefs.GetInt("language", 1);
-		BoonDefinition def = Catalog[(int)chosen];
-		CombatEnhancements.ShowToast(
-			((lang == 1) ? "获得战魂赐福：" : "Boon Acquired: ") + ((lang == 1) ? def.nameZh : def.nameEn),
-			GetRarityColor(def.rarity),
-			1.8f
-		);
+		int unlockedDuo = -1;
+		for (int d = 0; d < DuoCount; d++)
+		{
+			if (!hadDuoBefore[d] && HasDuo((DuoId)d))
+			{
+				unlockedDuo = d;
+				break;
+			}
+		}
+
+		if (unlockedDuo >= 0)
+		{
+			DuoDefinition duo = DuoCatalog[unlockedDuo];
+			CombatEnhancements.ShowToast(
+				((lang == 1) ? "双重神力觉醒：" : "DUO SYNERGY UNLOCKED: ") + ((lang == 1) ? (duo.nameZh + "！") : (duo.nameEn + "!")),
+				new Color(1.0f, 0.84f, 0.28f, 1f),
+				2.6f
+			);
+		}
+		else
+		{
+			BoonDefinition def = Catalog[(int)chosen];
+			CombatEnhancements.ShowToast(
+				((lang == 1) ? "获得战魂赐福：" : "Boon Acquired: ") + ((lang == 1) ? def.nameZh : def.nameEn),
+				GetRarityColor(def.rarity),
+				1.8f
+			);
+		}
 	}
 
 	public static void DismissDraft()
@@ -396,6 +516,11 @@ public static class RogueliteBoons
 
 		int exec = stacks[(int)BoonId.Executioner];
 		if (exec > 0 && targetBelow40Pct) mul += 0.45f * exec;
+
+		if (comboCount >= 25 && HasDuo(DuoId.CrimsonRampage))
+		{
+			mul += 0.20f;
+		}
 
 		return mul;
 	}
@@ -483,6 +608,98 @@ public static class RogueliteBoons
 		}
 		lastThunderAt = now;
 		return Mathf.Max(2, Mathf.RoundToInt(baseDamage * 0.35f * t));
+	}
+
+	/// <summary>双重神力「天雷切刃」：按 Tab 换武触发 360° 落雷冲击波并大幅削韧。</summary>
+	public static void TriggerWeaponSwapDuo(Cha_Control hero, int baseAtk)
+	{
+		if (hero == null || !HasDuo(DuoId.StormArsenal))
+		{
+			return;
+		}
+		float now = Time.unscaledTime;
+		if (now - lastStormNovaAt < 2.2f)
+		{
+			return;
+		}
+		lastStormNovaAt = now;
+		Vector3 center = hero.transform.position;
+		CombatTelegraphAndFlash.SpawnPulseRing(center, 3.6f, new Color(0.76f, 0.56f, 1.0f, 0.95f), 0.38f);
+		int dmg = Mathf.Max(18, Mathf.RoundToInt(baseAtk * 2.2f));
+		int hits = CombatEnhancements.DealDuoAoE(center, 3.6f, dmg, 24f);
+		if (hits > 0)
+		{
+			CombatEnhancements.TriggerHitstop(0.042f);
+		}
+		int lang = PlayerPrefs.GetInt("language", 1);
+		CombatEnhancements.ShowToast(
+			(lang == 1) ? "双重神力 · 天雷切刃！" : "DUO SYNERGY · STORM ARSENAL!",
+			new Color(0.84f, 0.68f, 1.0f, 1f),
+			1.5f
+		);
+	}
+
+	/// <summary>双重神力「残影崩山」：触发极限闪避时直接震碎 Boss 24% 架势槽。</summary>
+	public static void TriggerPerfectDodgeDuo(Cha_Control hero)
+	{
+		if (!HasDuo(DuoId.PhantomShatter))
+		{
+			return;
+		}
+		if (CombatEnhancements.ShatterActiveBossPoise(0.24f))
+		{
+			int lang = PlayerPrefs.GetInt("language", 1);
+			CombatEnhancements.ShowToast(
+				(lang == 1) ? "双重神力 · 残影崩山！" : "DUO SYNERGY · PHANTOM SHATTER!",
+				new Color(1.0f, 0.86f, 0.28f, 1f),
+				1.6f
+			);
+		}
+	}
+
+	/// <summary>双重神力「血怒无双」：25 连击以上攻击命中持续回复生命与 SP（0.5s 冷却）。</summary>
+	public static void TryTriggerCrimsonRampageHit(Cha_Control hero, int comboCount)
+	{
+		if (hero == null || comboCount < 25 || !HasDuo(DuoId.CrimsonRampage))
+		{
+			return;
+		}
+		float now = Time.unscaledTime;
+		if (now - lastCrimsonSiphonAt < 0.5f)
+		{
+			return;
+		}
+		lastCrimsonSiphonAt = now;
+		hero.HealPercent(0.018f);
+		hero.Spcharge(7f);
+	}
+
+	/// <summary>双重神力「聚魂极意」：释放技能返还 +1 魂石并爆发苍蓝魂能波（6s 冷却）。</summary>
+	public static void TriggerSkillCastDuo(Cha_Control hero, UI_Ingame ui, int baseAtk)
+	{
+		if (hero == null || !HasDuo(DuoId.SoulOverdrive))
+		{
+			return;
+		}
+		float now = Time.unscaledTime;
+		if (now - lastSoulOverdriveAt < 6.0f)
+		{
+			return;
+		}
+		lastSoulOverdriveAt = now;
+		if (ui != null)
+		{
+			ui.GainSoul(1.0f);
+		}
+		Vector3 center = hero.transform.position;
+		CombatTelegraphAndFlash.SpawnPulseRing(center, 3.0f, new Color(0.32f, 0.88f, 1.0f, 0.92f), 0.36f);
+		CombatEnhancements.DealDuoAoE(center, 3.0f, Mathf.Max(12, Mathf.RoundToInt(baseAtk * 1.35f)), 12f);
+		int lang = PlayerPrefs.GetInt("language", 1);
+		CombatEnhancements.ShowToast(
+			(lang == 1) ? "双重神力 · 聚魂极意 (+1魂石)" : "DUO SYNERGY · SOUL OVERDRIVE (+1 Soul)",
+			new Color(0.42f, 0.92f, 1.0f, 1f),
+			1.5f
+		);
 	}
 
 	public static Color GetRarityColor(Rarity rarity)
@@ -777,6 +994,33 @@ public static class RogueliteBoons
 				{
 					x = Mathf.Clamp(Screen.width * 0.012f, 12f, 28f);
 					y += pillH + 5f;
+				}
+			}
+
+			// 展示已觉醒的双重神力（金色光边标签）
+			if (ActiveDuoCount > 0)
+			{
+				x = Mathf.Clamp(Screen.width * 0.012f, 12f, 28f);
+				y += pillH + 5f;
+				Color duoGold = new Color(1.0f, 0.84f, 0.28f, 1f);
+				for (int d = 0; d < DuoCount; d++)
+				{
+					if (!HasDuo((DuoId)d))
+					{
+						continue;
+					}
+					DuoDefinition duo = DuoCatalog[d];
+					string dTxt = ((lang == 1) ? "双重·" : "DUO ") + ((lang == 1) ? duo.nameZh : duo.nameEn);
+					Vector2 dsz = pillStyle.CalcSize(new GUIContent(dTxt));
+					Rect dr = new Rect(x, y, dsz.x + padX * 2f, pillH * 0.86f);
+					GUI.color = new Color(0.14f, 0.08f, 0.22f, 0.86f);
+					GUI.DrawTexture(dr, whiteTex);
+					GUI.color = duoGold;
+					GUI.DrawTexture(new Rect(dr.x, dr.y, dr.width, 1.5f), whiteTex);
+					GUI.DrawTexture(new Rect(dr.x, dr.yMax - 1.5f, dr.width, 1.5f), whiteTex);
+					GUI.DrawTexture(new Rect(dr.x, dr.y, 3f, dr.height), whiteTex);
+					GUI.Label(new Rect(dr.x + padX, dr.y, dsz.x, dr.height), dTxt, pillStyle);
+					x += dr.width + 6f;
 				}
 			}
 			GUI.color = Color.white;

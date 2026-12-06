@@ -599,6 +599,7 @@ public class Cha_Control : MonoBehaviour
 
 		myaudio.PlayOneShot(snd_skillstart);
 		CombatEnhancements.NotifyWeaponSwapped();
+		RogueliteBoons.TriggerWeaponSwapDuo(this, Mathf.Max(atk, 20));
 		string wpName = (lang == 1) ? nextWeapon.nameZh : nextWeapon.nameEn;
 		string kindLabel = CombatEnhancements.GetWeaponKindLabel(weapon_kind, lang);
 		string enhStr = (nextWeapon.enhanceBonus > 0) ? (" +" + nextWeapon.enhanceBonus) : string.Empty;
@@ -2521,6 +2522,7 @@ public class Cha_Control : MonoBehaviour
 		{
 			Spcharge(spRefund);
 		}
+		RogueliteBoons.TriggerSkillCastDuo(this, script_ui, Mathf.Max(atk, 20));
 		myaudio.PlayOneShot(snd_skillstart);
 		if (!general)
 		{
