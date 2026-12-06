@@ -9,7 +9,7 @@
 - **macOS 原生引擎**：Unity 6 (`6000.6.12f1`)、纯 `arm64` + Metal 渲染、ProMotion 120Hz `CAMetalDisplayLink`、8× MSAA、全工程零警告编译。
 - **全量高清重制**：30/30 角色立绘、34/34 Blender 3D 武器、104 张 BC5 法线贴图、高清战斗特效、动态刀光与程序化打击音效（游戏内按 `F8` 一键对比原版）。
 - **现代动作玩法**：160ms 输入缓冲、极限闪避与 0 SP 援护反击、Boss 架势破防、战中切武、局内「战魂赐福」三选一与双重神力联动、名将连战与修罗难度。
-- **纯单机离线**：剥离全部旧移动端广告与计费依赖，内置单机重制平衡、3 槽位原子本地存档与 JSON 备份恢复。
+- **纯单机离线与自动更新**：剥离全部旧移动端广告与计费依赖，支持单机重制平衡、3 槽位原子本地存档与 JSON 备份恢复，以及内置 GitHub Releases 自动检查更新与原子替换重启。
 
 ## 键鼠操作
 
@@ -40,6 +40,13 @@ cd undead-slayer-macos
 
 # 完整自检 + EditMode 单元测试 + 打包 .dmg 安装镜像
 ./tools/build_macos.sh --test --dmg
+
+# 一次性初始化 RSA-3072 更新签名密钥（并查看 Apple 公证配置命令）
+./tools/setup_release_keys.sh --apply-config
+
+# 发布正式版到 GitHub Releases（Developer ID 签名 + Apple 公证 + 增量补丁 + RSA-3072 验签清单）
+./tools/release_macos.sh 3.2.0 --sign auto --notarize undead-slayer-notary \
+  --notes-zh "更新说明" --notes-en "Release notes"
 ```
 
 也可直接用 Unity `6000.6.12f1` 打开仓库根目录进行开发，或将 `Builds/UndeadSlayer.app` 复制到 `/Applications/`。

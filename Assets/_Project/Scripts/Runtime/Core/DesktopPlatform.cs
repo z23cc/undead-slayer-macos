@@ -622,6 +622,8 @@ public static class DesktopPlatform
 
 		private void Update()
 		{
+			AutoUpdater.PollMainThread();
+
 			// Cmd+F (macOS) / Alt+Enter / F11 随时切换无边框全屏与可缩放窗口
 			bool cmdHeld = Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
 			bool altHeld = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);

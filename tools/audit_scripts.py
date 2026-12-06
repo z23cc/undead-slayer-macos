@@ -254,6 +254,42 @@ def main() -> int:
     else:
         print(f"[OK]   Fast Enter Play Mode (SubsystemRegistration) resets verified: {subsystem_reg_files} managers")
 
+    # 8. Check unified SemVer VERSION file & GitHub release packager
+    version_file = os.path.join(PROJECT_ROOT, "VERSION")
+    release_script = os.path.join(PROJECT_ROOT, "tools", "release_macos.sh")
+    if not os.path.exists(version_file):
+        print("[FAIL] Missing root VERSION file")
+        errors += 1
+    else:
+        ver_str = open(version_file, encoding="utf-8").read().strip()
+        if not re.match(r"^\d+\.\d+\.\d+$", ver_str):
+            print(f"[FAIL] Root VERSION is not strict SemVer (MAJOR.MINOR.PATCH): {ver_str!r}")
+            errors += 1
+        else:
+            print(f"[OK]   Unified SemVer VERSION file verified: v{ver_str}")
+    if not os.path.exists(release_script) or not os.access(release_script, os.X_OK):
+        print("[FAIL] Missing or non-executable tools/release_macos.sh")
+        errors += 1
+    else:
+        print("[OK]   GitHub Release packager verified: tools/release_macos.sh")
+
+    required_release_tools = [
+        ("tools/Entitlements.plist", False),
+        ("tools/sign_and_notarize.sh", True),
+        ("tools/setup_release_keys.sh", True),
+        ("tools/build_delta.py", True),
+    ]
+    missing_rel_tools = []
+    for rel_path, need_exec in required_release_tools:
+        full = os.path.join(PROJECT_ROOT, rel_path)
+        if not os.path.exists(full) or (need_exec and not os.access(full, os.X_OK)):
+            missing_rel_tools.append(rel_path)
+    if missing_rel_tools:
+        print(f"[FAIL] Missing or non-executable release security tools: {missing_rel_tools}")
+        errors += len(missing_rel_tools)
+    else:
+        print(f"[OK]   macOS signing/notarization/delta toolchain verified: {len(required_release_tools)}/{len(required_release_tools)}")
+
     if errors:
         print(f"\nAudit FAILED with {errors} issue(s).")
         return 1

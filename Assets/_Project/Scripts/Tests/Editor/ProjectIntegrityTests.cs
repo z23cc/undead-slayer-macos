@@ -634,4 +634,339 @@ public class ProjectIntegrityTests
         Assert.IsTrue(typeof(ILoadingFinishListener).IsAssignableFrom(typeof(UI_Ingame)));
         Assert.IsTrue(typeof(ILoadingFinishListener).IsAssignableFrom(typeof(Map_Compose)));
     }
+
+    [Test]
+    public void AutoUpdater_SemVerParsingComparisonAndBuildNumberAreValid()
+    {
+        Assert.IsTrue(AutoUpdater.TryParseSemVer("3.1.7", out AutoUpdater.SemVer v317));
+        Assert.IsTrue(AutoUpdater.TryParseSemVer("v3.1.7-macos", out AutoUpdater.SemVer v317Tag));
+        Assert.IsTrue(AutoUpdater.TryParseSemVer("3.2.0", out AutoUpdater.SemVer v320));
+        Assert.IsTrue(AutoUpdater.TryParseSemVer("3.10.1", out AutoUpdater.SemVer v3101));
+        Assert.IsFalse(AutoUpdater.TryParseSemVer("invalid", out _));
+        Assert.IsFalse(AutoUpdater.TryParseSemVer("", out _));
+
+        Assert.AreEqual(v317, v317Tag);
+        Assert.AreEqual(3001007, AutoUpdater.ComputeBuildNumber(v317));
+        Assert.AreEqual(3002000, AutoUpdater.ComputeBuildNumber(v320));
+        Assert.Greater(v320.CompareTo(v317), 0);
+        Assert.Greater(v3101.CompareTo(v320), 0);
+
+        AutoUpdater.UpdateManifest newer = new AutoUpdater.UpdateManifest { version = "3.2.0", build = 3002000 };
+        AutoUpdater.UpdateManifest sameHigherBuild = new AutoUpdater.UpdateManifest { version = "3.1.7", build = 3001008 };
+        AutoUpdater.UpdateManifest sameBuild = new AutoUpdater.UpdateManifest { version = "3.1.7", build = 3001007 };
+        AutoUpdater.UpdateManifest older = new AutoUpdater.UpdateManifest { version = "3.1.6", build = 3001006 };
+
+        Assert.IsTrue(AutoUpdater.IsNewerManifest("3.1.7", 3001007, newer));
+        Assert.IsTrue(AutoUpdater.IsNewerManifest("3.1.7", 3001007, sameHigherBuild));
+        Assert.IsFalse(AutoUpdater.IsNewerManifest("3.1.7", 3001007, sameBuild));
+        Assert.IsFalse(AutoUpdater.IsNewerManifest("3.1.7", 3001007, older));
+    }
+
+    [Test]
+    public void AutoUpdater_ManifestParsingTrustAndSha256VerificationWorkCleanly()
+    {
+        Assert.IsTrue(AutoUpdater.IsTrustedHttpsUrl("https://github.com/z23cc/undead-slayer-macos/releases/latest/download/update-manifest.json"));
+        Assert.IsTrue(AutoUpdater.IsTrustedHttpsUrl("https://objects.githubusercontent.com/some/file.zip"));
+        Assert.IsFalse(AutoUpdater.IsTrustedHttpsUrl("http://github.com/z23cc/undead-slayer-macos/file.zip"));
+        Assert.IsFalse(AutoUpdater.IsTrustedHttpsUrl("https://evil.example.com/file.zip"));
+
+        string tmpFile = Path.Combine(Path.GetTempPath(), "undead_updater_sha_test.bin");
+        try
+        {
+            File.WriteAllText(tmpFile, "undead-slayer-macos-update-payload");
+            string sha = AutoUpdater.ComputeFileSha256Hex(tmpFile);
+            Assert.IsTrue(AutoUpdater.IsValidSha256Hex(sha));
+            Assert.IsTrue(AutoUpdater.VerifySha256Match(sha, sha.ToUpperInvariant()));
+            Assert.IsFalse(AutoUpdater.VerifySha256Match(sha, new string('0', 64)));
+
+            string validJson = "{"
+                + "\"version\":\"3.2.0\","
+                + "\"build\":3002000,"
+                + "\"zipUrl\":\"https://github.com/z23cc/undead-slayer-macos/releases/download/v3.2.0/UndeadSlayer-macOS-arm64.zip\","
+                + "\"dmgUrl\":\"https://github.com/z23cc/undead-slayer-macos/releases/download/v3.2.0/UndeadSlayer-macOS-arm64.dmg\","
+                + "\"releaseUrl\":\"https://github.com/z23cc/undead-slayer-macos/releases/tag/v3.2.0\","
+                + "\"sizeBytes\":140000000,"
+                + "\"sha256\":\"" + sha + "\","
+                + "\"notes_zh\":\"测试更新\","
+                + "\"notes_en\":\"Test update\""
+                + "}";
+            Assert.IsTrue(AutoUpdater.TryParseManifest(validJson, out AutoUpdater.UpdateManifest parsed, out string parseErr), parseErr);
+            Assert.AreEqual("3.2.0", parsed.version);
+            Assert.AreEqual(3002000, parsed.build);
+            Assert.AreEqual(sha, parsed.sha256);
+
+            string untrustedJson = "{\"version\":\"3.2.0\",\"zipUrl\":\"http://evil.example.com/a.zip\",\"sha256\":\"" + sha + "\"}";
+            Assert.IsFalse(AutoUpdater.TryParseManifest(untrustedJson, out _, out _));
+        }
+        finally
+        {
+            if (File.Exists(tmpFile))
+            {
+                File.Delete(tmpFile);
+            }
+        }
+    }
+
+    [Test]
+    public void AutoUpdater_PathSafetyAndAtomicSwapScriptAreValid()
+    {
+        Assert.IsFalse(AutoUpdater.CanInstallInPlace("/Applications/UndeadSlayer.app", true, out _), "Editor must never in-place replace.");
+        Assert.IsFalse(AutoUpdater.CanInstallInPlace("/Volumes/Undead Slayer macOS/UndeadSlayer.app", false, out _), "Mounted DMG volume must fallback.");
+        Assert.IsFalse(AutoUpdater.CanInstallInPlace("/private/var/folders/xx/T/AppTranslocation/ABC/d/UndeadSlayer.app", false, out _), "AppTranslocation path must fallback.");
+
+        string tmpDir = Path.Combine(Path.GetTempPath(), "undead_updater_path_test_" + System.Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tmpDir);
+            string fakeApp = Path.Combine(tmpDir, "UndeadSlayer.app");
+            Directory.CreateDirectory(fakeApp);
+            Assert.IsTrue(AutoUpdater.CanInstallInPlace(fakeApp, false, out string reason), reason);
+        }
+        finally
+        {
+            if (Directory.Exists(tmpDir))
+            {
+                Directory.Delete(tmpDir, true);
+            }
+        }
+
+        string swapScript = AutoUpdater.BuildAtomicSwapScript();
+        Assert.IsTrue(swapScript.StartsWith("#!/bin/sh"));
+        Assert.IsTrue(swapScript.Contains("mv \"$TARGET_APP\" \"$BACKUP_APP\""));
+        Assert.IsTrue(swapScript.Contains("mv \"$BACKUP_APP\" \"$TARGET_APP\""));
+        Assert.AreEqual("'a'\"'\"'b'", AutoUpdater.ShellQuote("a'b"));
+    }
+
+    [Test]
+    public void AutoUpdater_VersionFileAndConfigManifestUrlAreValid()
+    {
+        string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string versionFile = Path.Combine(projectRoot, "VERSION");
+        Assert.IsTrue(File.Exists(versionFile), "Missing root VERSION file.");
+        BuildMacOS.ReadProjectVersion(projectRoot, out string version, out int build);
+        Assert.IsTrue(AutoUpdater.TryParseSemVer(version, out _), "Invalid VERSION SemVer: " + version);
+        Assert.GreaterOrEqual(build, 3001007);
+
+        RemasterGameConfig cfg = RemasterGameConfig.Current;
+        Assert.IsTrue(AutoUpdater.IsTrustedHttpsUrl(cfg.updateManifestUrl), "Invalid updateManifestUrl in RemasterGameConfig: " + cfg.updateManifestUrl);
+        Assert.IsTrue(AutoUpdater.IsTrustedHttpsUrl(cfg.betaManifestUrl), "Invalid betaManifestUrl in RemasterGameConfig: " + cfg.betaManifestUrl);
+        Assert.GreaterOrEqual(cfg.updateRequestTimeoutSec, 5);
+        Assert.IsTrue(cfg.requireCryptographicSignature, "Cryptographic signature enforcement should be enabled.");
+        Assert.IsTrue(
+            AutoUpdater.TryParseRsaPublicKeySpkiDer(cfg.updatePublicKeyBase64, out _),
+            "RemasterGameConfig.updatePublicKeyBase64 must contain a valid RSA SPKI DER Base64 public key."
+        );
+    }
+
+    [Test]
+    public void AutoUpdater_OpenSslRsa3072SignatureInteroperatesWithUnityClientAndRejectsTampering()
+    {
+        string tmpDir = Path.Combine(Path.GetTempPath(), "undead_openssl_rsa_" + System.Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(tmpDir);
+            string privPem = Path.Combine(tmpDir, "priv.pem");
+            string payloadFile = Path.Combine(tmpDir, "payload.txt");
+            string sigFile = Path.Combine(tmpDir, "sig.bin");
+
+            string genCmd = "openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "
+                + AutoUpdater.ShellQuote(privPem)
+                + " && openssl pkey -in " + AutoUpdater.ShellQuote(privPem) + " -pubout -outform DER | base64 | tr -d '\\n'";
+
+            string pubB64;
+            var psiGen = new System.Diagnostics.ProcessStartInfo("/bin/sh")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            psiGen.ArgumentList.Add("-c");
+            psiGen.ArgumentList.Add(genCmd);
+            using (var p = System.Diagnostics.Process.Start(psiGen))
+            {
+                pubB64 = p.StandardOutput.ReadToEnd().Trim();
+                string err = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                Assert.AreEqual(0, p.ExitCode, "OpenSSL RSA-3072 keygen failed: " + err);
+            }
+
+            string fakeSha = new string('e', 64);
+            var manifest = new AutoUpdater.UpdateManifest
+            {
+                version = "3.2.0",
+                build = 3002000,
+                channel = "stable",
+                minMacOS = "13.0",
+                zipUrl = "https://github.com/z23cc/undead-slayer-macos/releases/download/v3.2.0/UndeadSlayer-macOS-arm64.zip",
+                sizeBytes = 141000000,
+                sha256 = fakeSha,
+                dmgSha256 = new string('1', 64),
+                deltaFromVersion = "3.1.7",
+                deltaFromBuild = 3001007,
+                deltaSha256 = new string('2', 64),
+                deltaSizeBytes = 950000
+            };
+            File.WriteAllText(payloadFile, AutoUpdater.BuildCanonicalSigningPayload(manifest), new System.Text.UTF8Encoding(false));
+
+            var psiSign = new System.Diagnostics.ProcessStartInfo("openssl")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+            psiSign.ArgumentList.Add("dgst");
+            psiSign.ArgumentList.Add("-sha256");
+            psiSign.ArgumentList.Add("-sign"); psiSign.ArgumentList.Add(privPem);
+            psiSign.ArgumentList.Add("-out"); psiSign.ArgumentList.Add(sigFile);
+            psiSign.ArgumentList.Add(payloadFile);
+            using (var p = System.Diagnostics.Process.Start(psiSign))
+            {
+                string err = p.StandardError.ReadToEnd();
+                p.WaitForExit();
+                Assert.AreEqual(0, p.ExitCode, "OpenSSL dgst -sign failed: " + err);
+            }
+
+            byte[] sigBytes = File.ReadAllBytes(sigFile);
+            Assert.AreEqual(384, sigBytes.Length, "RSA-3072 signature must be exactly 384 bytes.");
+            manifest.signature = System.Convert.ToBase64String(sigBytes);
+
+            Assert.IsTrue(
+                AutoUpdater.VerifyManifestSignature(manifest, pubB64),
+                "Unity C# RSA client must verify OpenSSL RSA-3072 SHA-256 signature."
+            );
+
+            // Tamper sha256 -> must fail
+            manifest.sha256 = new string('f', 64);
+            Assert.IsFalse(AutoUpdater.VerifyManifestSignature(manifest, pubB64), "Tampered sha256 must fail signature check.");
+            manifest.sha256 = fakeSha;
+
+            // Tamper deltaSha256 -> must fail
+            manifest.deltaSha256 = new string('9', 64);
+            Assert.IsFalse(AutoUpdater.VerifyManifestSignature(manifest, pubB64), "Tampered deltaSha256 must fail signature check.");
+            manifest.deltaSha256 = new string('2', 64);
+
+            // Tamper sizeBytes -> must fail
+            manifest.sizeBytes += 1;
+            Assert.IsFalse(AutoUpdater.VerifyManifestSignature(manifest, pubB64), "Tampered sizeBytes must fail signature check.");
+            manifest.sizeBytes -= 1;
+
+            // Tamper version -> must fail
+            manifest.version = "3.2.1";
+            Assert.IsFalse(AutoUpdater.VerifyManifestSignature(manifest, pubB64), "Tampered version must fail signature check.");
+        }
+        finally
+        {
+            if (Directory.Exists(tmpDir))
+            {
+                Directory.Delete(tmpDir, true);
+            }
+        }
+    }
+
+    [Test]
+    public void AutoUpdater_MinMacOSDeltaMatchAndPathTraversalGuardsWorkProperly()
+    {
+        Assert.AreEqual("15.2.0", AutoUpdater.ParseOsVersionFromSystemInfo("Mac OS X 15.2.0"));
+        Assert.IsTrue(AutoUpdater.IsMacOSVersionSupported("15.2.0", "13.0"));
+        Assert.IsTrue(AutoUpdater.IsMacOSVersionSupported("13.0.0", "13.0"));
+        Assert.IsFalse(AutoUpdater.IsMacOSVersionSupported("12.7.6", "13.0"));
+
+        var m = new AutoUpdater.UpdateManifest
+        {
+            deltaFromVersion = "3.1.7",
+            deltaFromBuild = 3001007,
+            deltaUrl = "https://github.com/z23cc/undead-slayer-macos/releases/download/v3.2.0/delta.zip",
+            deltaSha256 = new string('d', 64),
+            deltaSizeBytes = 1024 * 1024
+        };
+        Assert.IsTrue(AutoUpdater.HasApplicableDelta(m, "3.1.7", 3001007));
+        Assert.IsFalse(AutoUpdater.HasApplicableDelta(m, "3.1.6", 3001006));
+        Assert.IsFalse(AutoUpdater.HasApplicableDelta(m, "3.1.7", 3001008));
+
+        Assert.IsTrue(AutoUpdater.IsSafeRelativeBundlePath("Contents/Resources/Data/Managed/UndeadSlayer.Runtime.dll"));
+        Assert.IsFalse(AutoUpdater.IsSafeRelativeBundlePath("../outside"));
+        Assert.IsFalse(AutoUpdater.IsSafeRelativeBundlePath("/etc/passwd"));
+        Assert.IsFalse(AutoUpdater.IsSafeRelativeBundlePath("Contents/../Info.plist"));
+        Assert.IsFalse(AutoUpdater.IsSafeRelativeBundlePath("Contents\\Info.plist"));
+
+        string samplePlist = "<dict><key>CFBundleShortVersionString</key><string>3.2.0</string><key>CFBundleVersion</key><string>3002000</string></dict>";
+        Assert.IsTrue(AutoUpdater.TryReadPlistVersions(samplePlist, out string ver, out int bld));
+        Assert.AreEqual("3.2.0", ver);
+        Assert.AreEqual(3002000, bld);
+    }
+
+    [Test]
+    public void AutoUpdater_DeltaPatchEndToEndApplyReconstructsTargetBundle()
+    {
+        string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string builderPy = Path.Combine(projectRoot, "tools", "build_delta.py");
+        Assert.IsTrue(File.Exists(builderPy), "Missing tools/build_delta.py");
+
+        string tmpRoot = Path.Combine(Path.GetTempPath(), "undead_delta_test_" + System.Guid.NewGuid().ToString("N"));
+        try
+        {
+            string oldApp = Path.Combine(tmpRoot, "old.app");
+            string newApp = Path.Combine(tmpRoot, "new.app");
+            string patchedApp = Path.Combine(tmpRoot, "patched.app");
+            string unpackDir = Path.Combine(tmpRoot, "unpack");
+            string deltaZip = Path.Combine(tmpRoot, "delta.zip");
+
+            Directory.CreateDirectory(Path.Combine(oldApp, "Contents", "Resources"));
+            Directory.CreateDirectory(Path.Combine(newApp, "Contents", "Resources"));
+            Directory.CreateDirectory(Path.Combine(patchedApp, "Contents", "Resources"));
+
+            // Unchanged heavy file, modified file, deleted file, added file
+            File.WriteAllText(Path.Combine(oldApp, "Contents", "Resources", "same.bin"), "UNCHANGED_DATA_123456");
+            File.WriteAllText(Path.Combine(newApp, "Contents", "Resources", "same.bin"), "UNCHANGED_DATA_123456");
+            File.WriteAllText(Path.Combine(patchedApp, "Contents", "Resources", "same.bin"), "UNCHANGED_DATA_123456");
+
+            File.WriteAllText(Path.Combine(oldApp, "Contents", "Info.plist"), "OLD_PLIST_3.1.7");
+            File.WriteAllText(Path.Combine(newApp, "Contents", "Info.plist"), "NEW_PLIST_3.2.0");
+            File.WriteAllText(Path.Combine(patchedApp, "Contents", "Info.plist"), "OLD_PLIST_3.1.7");
+
+            File.WriteAllText(Path.Combine(oldApp, "Contents", "Resources", "obsolete.dat"), "DELETE_ME");
+            File.WriteAllText(Path.Combine(patchedApp, "Contents", "Resources", "obsolete.dat"), "DELETE_ME");
+
+            File.WriteAllText(Path.Combine(newApp, "Contents", "Resources", "added.dat"), "BRAND_NEW_FILE");
+
+            var psi = new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "python3",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            psi.ArgumentList.Add(builderPy);
+            psi.ArgumentList.Add("--old"); psi.ArgumentList.Add(oldApp);
+            psi.ArgumentList.Add("--new"); psi.ArgumentList.Add(newApp);
+            psi.ArgumentList.Add("--from-version"); psi.ArgumentList.Add("3.1.7");
+            psi.ArgumentList.Add("--from-build"); psi.ArgumentList.Add("3001007");
+            psi.ArgumentList.Add("--to-version"); psi.ArgumentList.Add("3.2.0");
+            psi.ArgumentList.Add("--to-build"); psi.ArgumentList.Add("3002000");
+            psi.ArgumentList.Add("--out"); psi.ArgumentList.Add(deltaZip);
+
+            using (var proc = System.Diagnostics.Process.Start(psi))
+            {
+                string err = proc.StandardError.ReadToEnd();
+                proc.WaitForExit();
+                Assert.AreEqual(0, proc.ExitCode, "build_delta.py failed: " + err);
+            }
+            Assert.IsTrue(File.Exists(deltaZip));
+
+            Assert.IsTrue(AutoUpdater.ApplyDeltaPackageToBundle(deltaZip, patchedApp, unpackDir, out string applyErr), applyErr);
+            Assert.AreEqual("UNCHANGED_DATA_123456", File.ReadAllText(Path.Combine(patchedApp, "Contents", "Resources", "same.bin")));
+            Assert.AreEqual("NEW_PLIST_3.2.0", File.ReadAllText(Path.Combine(patchedApp, "Contents", "Info.plist")));
+            Assert.IsFalse(File.Exists(Path.Combine(patchedApp, "Contents", "Resources", "obsolete.dat")));
+            Assert.AreEqual("BRAND_NEW_FILE", File.ReadAllText(Path.Combine(patchedApp, "Contents", "Resources", "added.dat")));
+        }
+        finally
+        {
+            if (Directory.Exists(tmpRoot))
+            {
+                Directory.Delete(tmpRoot, true);
+            }
+        }
+    }
 }

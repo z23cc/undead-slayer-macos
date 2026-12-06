@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command headless native macOS Apple Silicon (ARM64 / Metal) build & optional DMG packager
+# One-command headless native macOS Apple Silicon (ARM64 / Metal) build, code signing, notarization & DMG/ZIP packager.
 # Usage:
 #   ./tools/build_macos.sh
 #   ./tools/build_macos.sh --launch
 #   ./tools/build_macos.sh --optimize-assets
 #   ./tools/build_macos.sh --test
 #   ./tools/build_macos.sh --dmg
+#   ./tools/build_macos.sh --zip
+#   ./tools/build_macos.sh --sign-identity auto --notary-profile undead-slayer-notary --dmg --zip
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 UNITY_BIN="${UNITY_BIN:-/Applications/Unity/Hub/Editor/6000.6.12f1/Unity.app/Contents/MacOS/Unity}"
 APP_PATH="$PROJECT_ROOT/Builds/UndeadSlayer.app"
 DMG_PATH="$PROJECT_ROOT/Builds/UndeadSlayer-macOS-arm64.dmg"
+ZIP_PATH="$PROJECT_ROOT/Builds/UndeadSlayer-macOS-arm64.zip"
 LOG_PATH="$PROJECT_ROOT/Logs/build-macos.log"
 OPT_LOG_PATH="$PROJECT_ROOT/Logs/optimize-macos-assets.log"
 TEST_LOG_PATH="$PROJECT_ROOT/Logs/editmode-tests.log"
@@ -23,14 +26,21 @@ DO_LAUNCH=0
 DO_OPTIMIZE=0
 DO_TEST=0
 DO_DMG=0
+DO_ZIP=0
+SIGN_IDENTITY="${MACOS_SIGN_IDENTITY:-}"
+NOTARY_PROFILE="${APPLE_NOTARY_PROFILE:-}"
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --launch) DO_LAUNCH=1; shift ;;
     --optimize-assets) DO_OPTIMIZE=1; shift ;;
     --test) DO_TEST=1; shift ;;
     --dmg) DO_DMG=1; shift ;;
+    --zip) DO_ZIP=1; shift ;;
+    --sign-identity) SIGN_IDENTITY="$2"; shift 2 ;;
+    --notary-profile) NOTARY_PROFILE="$2"; shift 2 ;;
     -h|--help)
-      sed -n '3,10p' "$0"
+      sed -n '3,12p' "$0"
       exit 0
       ;;
     *)
@@ -89,8 +99,15 @@ if [[ ! -d "$APP_PATH" ]]; then
   exit 1
 fi
 
-# Ad-hoc codesign cleanly so macOS Gatekeeper / Apple Silicon executes without signature errors
-codesign --force --deep --sign - "$APP_PATH" >/dev/null 2>&1 || true
+# Sign (Developer ID + Hardened Runtime or local ad-hoc) and optionally notarize + staple .app BEFORE zip/dmg packaging
+SIGN_ARGS=()
+if [[ -n "$SIGN_IDENTITY" ]]; then
+  SIGN_ARGS+=(--identity "$SIGN_IDENTITY")
+fi
+if [[ -n "$NOTARY_PROFILE" ]]; then
+  SIGN_ARGS+=(--notary-profile "$NOTARY_PROFILE")
+fi
+"$SCRIPT_DIR/sign_and_notarize.sh" "$APP_PATH" "${SIGN_ARGS[@]}"
 
 echo "==> Build succeeded: $APP_PATH"
 du -sh "$APP_PATH"
@@ -98,6 +115,14 @@ echo "==> Verifying native Mach-O architecture:"
 MAIN_BIN="$(find "$APP_PATH/Contents/MacOS" -maxdepth 1 -type f -perm +111 | head -n 1)"
 if [[ -n "$MAIN_BIN" ]]; then
   file "$MAIN_BIN"
+fi
+
+if [[ "$DO_ZIP" -eq 1 ]]; then
+  echo "==> Packaging ditto ZIP archive for in-app macOS auto-updater..."
+  rm -f "$ZIP_PATH"
+  /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$ZIP_PATH"
+  echo "==> ZIP ready: $ZIP_PATH"
+  du -sh "$ZIP_PATH"
 fi
 
 if [[ "$DO_DMG" -eq 1 ]]; then
@@ -120,6 +145,11 @@ if [[ "$DO_DMG" -eq 1 ]]; then
       -ov -format UDZO \
       "$DMG_PATH" >/dev/null
   fi
+
+  if [[ -n "$SIGN_IDENTITY" && "$SIGN_IDENTITY" != "-" ]]; then
+    "$SCRIPT_DIR/sign_and_notarize.sh" --dmg-only "$DMG_PATH" "${SIGN_ARGS[@]}"
+  fi
+
   echo "==> DMG ready: $DMG_PATH"
   du -sh "$DMG_PATH"
 fi

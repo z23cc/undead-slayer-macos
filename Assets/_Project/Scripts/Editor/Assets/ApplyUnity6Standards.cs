@@ -39,6 +39,9 @@ public static class ApplyUnity6Standards
         EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload;
 
         // Unity 6 + macOS Apple Silicon 渲染与编译标准
+        string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        BuildMacOS.ReadProjectVersion(projectRoot, out string appVersion, out _);
+        PlayerSettings.bundleVersion = appVersion;
         PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Standard);
         PlayerSettings.gcIncremental = true;
         PlayerSettings.bakeCollisionMeshes = true;

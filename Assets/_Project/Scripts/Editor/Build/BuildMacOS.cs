@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -28,10 +29,12 @@ public static class BuildMacOS
             Directory.Delete(appPath, true);
         }
 
+        ReadProjectVersion(projectRoot, out string appVersion, out int buildNumber);
+
         PlayerSettings.companyName = "hidea";
         PlayerSettings.productName = "亡灵杀手";
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.nhncorp.skundeadgr.macos");
-        PlayerSettings.bundleVersion = "3.1.7-macos";
+        PlayerSettings.bundleVersion = appVersion;
 
         // 原生 Apple Silicon ARM64 (1 = ARM64) + Metal 渲染 + Unity 6 .NET Standard 2.1 + 增量 GC
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
@@ -95,8 +98,8 @@ public static class BuildMacOS
         BuildSummary summary = report.summary;
         if (summary.result == BuildResult.Succeeded)
         {
-            SanitizeInfoPlist(appPath);
-            Debug.Log("[BuildMacOS] SUCCESS: " + appPath + " (" + summary.totalSize + " bytes)");
+            SanitizeInfoPlist(appPath, appVersion, buildNumber);
+            Debug.Log("[BuildMacOS] SUCCESS: " + appPath + " v" + appVersion + " (build " + buildNumber + ", " + summary.totalSize + " bytes)");
         }
         else
         {
@@ -106,10 +109,47 @@ public static class BuildMacOS
     }
 
     /// <summary>
-    /// 规范化 macOS Info.plist：写入中文本地化声明、有效构建版本号与 Retina 高分标记，
-    /// 并移除纯单机离线应用不需要的 NSAllowsArbitraryLoads 明文网络放行项与手柄声明。
+    /// 从环境变量（APP_VERSION / APP_BUILD_NUMBER）或仓库根目录 VERSION 文件解析单一版本号源，
+    /// 生成严格单调递增的 CFBundleVersion（major * 1_000_000 + minor * 1_000 + patch）。
     /// </summary>
-    private static void SanitizeInfoPlist(string appPath)
+    public static void ReadProjectVersion(string projectRoot, out string version, out int buildNumber)
+    {
+        string raw = Environment.GetEnvironmentVariable("APP_VERSION");
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            string versionFile = Path.Combine(projectRoot, "VERSION");
+            if (File.Exists(versionFile))
+            {
+                raw = File.ReadAllText(versionFile, Encoding.UTF8).Trim();
+            }
+        }
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            raw = "3.1.7";
+        }
+        if (AutoUpdater.TryParseSemVer(raw, out AutoUpdater.SemVer parsed))
+        {
+            version = parsed.ToString();
+            buildNumber = AutoUpdater.ComputeBuildNumber(parsed);
+        }
+        else
+        {
+            version = raw.Trim();
+            buildNumber = 3001007;
+        }
+
+        string envBuild = Environment.GetEnvironmentVariable("APP_BUILD_NUMBER");
+        if (!string.IsNullOrWhiteSpace(envBuild) && int.TryParse(envBuild.Trim(), out int parsedBuild) && parsedBuild > 0)
+        {
+            buildNumber = parsedBuild;
+        }
+    }
+
+    /// <summary>
+    /// 规范化 macOS Info.plist：写入中文本地化声明、统一版本号与构建号、Retina 高分标记，
+    /// 并移除纯单机离线应用不需要的 NSAllowsArbitraryLoads 明文网络放行项（保持纯 HTTPS ATS）与手柄声明。
+    /// </summary>
+    private static void SanitizeInfoPlist(string appPath, string appVersion, int buildNumber)
     {
         string plistPath = Path.Combine(appPath, "Contents", "Info.plist");
         if (!File.Exists(plistPath))
@@ -124,7 +164,8 @@ public static class BuildMacOS
         }
 
         SetPlistValue(dict, "CFBundleDevelopmentRegion", new XElement("string", "zh_CN"));
-        SetPlistValue(dict, "CFBundleVersion", new XElement("string", "31703"));
+        SetPlistValue(dict, "CFBundleShortVersionString", new XElement("string", appVersion));
+        SetPlistValue(dict, "CFBundleVersion", new XElement("string", buildNumber.ToString()));
         SetPlistValue(dict, "LSApplicationCategoryType", new XElement("string", "public.app-category.action-games"));
         SetPlistValue(dict, "LSMinimumSystemVersion", new XElement("string", "13.0"));
         SetPlistValue(dict, "NSHighResolutionCapable", new XElement("true"));

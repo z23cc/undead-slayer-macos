@@ -93,6 +93,8 @@ public class UI_intro : MonoBehaviour
 
 	private bool showKeybinds;
 
+	private bool showUpdateModal;
+
 	private int rebindListening = -1;
 
 	private SaveBackup.SlotSummary[] slotSummaries = new SaveBackup.SlotSummary[SaveBackup.SlotCount];
@@ -155,6 +157,7 @@ public class UI_intro : MonoBehaviour
 		}
 		TextAsset versionAsset = Resources.Load("hsp_version") as TextAsset;
 		string hspVersionText = versionAsset != null ? versionAsset.text : "1.0";
+		AutoUpdater.InitializeAndCheckIfEnabled();
 	}
 
 	/// <summary>
@@ -169,7 +172,14 @@ public class UI_intro : MonoBehaviour
 			{
 				bool confirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space);
 				bool backPressed = Input.GetKeyDown(KeyCode.Escape);
-				if (option && backPressed)
+				if (showUpdateModal)
+				{
+					if (backPressed && AutoUpdater.GetSnapshot().State != AutoUpdater.UpdateState.Installing)
+					{
+						showUpdateModal = false;
+					}
+				}
+				else if (option && backPressed)
 				{
 					if (showKeybinds)
 					{
@@ -191,7 +201,7 @@ public class UI_intro : MonoBehaviour
 				{
 					warning = false;
 				}
-				else if (!warning && !option && transalpha.a > 0.7f && confirmPressed)
+				else if (!warning && !option && !showUpdateModal && transalpha.a > 0.7f && confirmPressed)
 				{
 					if (iscontinue == 0)
 					{
@@ -351,7 +361,7 @@ public class UI_intro : MonoBehaviour
 			return;
 		}
 		GUI.color = Color.white;
-		if (warning || option)
+		if (warning || option || showUpdateModal)
 		{
 			GUI.enabled = false;
 		}
@@ -572,6 +582,20 @@ public class UI_intro : MonoBehaviour
 					PlayerPrefs.SetFloat("vol_bgm", vol_bgm);
 					PlayerPrefs.SetFloat("vol_master", vol_master);
 				}
+				if (GUI.Button(Crypto.Rect2(124f, 264f, 74f, 24f), AutoUpdater.GetAutoCheckLabel(language), bt_yesno))
+				{
+					AutoUpdater.ToggleAutoCheck();
+				}
+				if (GUI.Button(Crypto.Rect2(202f, 264f, 74f, 24f), (language == 1) ? "检查更新" : "Check Upd", bt_yesno))
+				{
+					option = false;
+					showUpdateModal = true;
+					AutoUpdater.CheckForUpdates(true);
+				}
+				if (GUI.Button(Crypto.Rect2(280f, 264f, 74f, 24f), "v" + AutoUpdater.CurrentVersion, bt_yesno))
+				{
+					AutoUpdater.OpenReleasesPage();
+				}
 				GUI.enabled = false;
 			}
 		}
@@ -593,6 +617,26 @@ public class UI_intro : MonoBehaviour
 				warning = false;
 			}
 		}
-		GUI.Box(Crypto.Rect2(20f, 264f, 440f, 20f), Language.intxt[language, 380]);
+		if (!showUpdateModal)
+		{
+			GUI.Box(Crypto.Rect2(20f, 264f, 440f, 20f), Language.intxt[language, 380]);
+		}
+		if (!option && !warning && !showUpdateModal)
+		{
+			if (AutoUpdaterUI.DrawTitleBanner(language))
+			{
+				showUpdateModal = true;
+			}
+			AutoUpdaterUI.DrawVersionWatermark();
+		}
+		if (showUpdateModal)
+		{
+			GUI.enabled = true;
+			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), bg_pause);
+			if (AutoUpdaterUI.DrawUpdateModal(language, bg_option, bt_yesno))
+			{
+				showUpdateModal = false;
+			}
+		}
 	}
 }

@@ -299,6 +299,22 @@
 4. **自动化门禁与回归测试升级**：
    - `tools/audit_scripts.py` 新增 Unity 6 架构门禁（`csc.rsp`、`RemasterGameConfig.asset`、0 `SendMessage`、0 `FindObjectOfType`、0 `JoystickButton`、0 非 macOS 构建脚本、`>= 12` `SubsystemRegistration`）；`ProjectIntegrityTests.cs` 扩充至 **26 项** EditMode 单元测试。
 
+---
+
+## 23. 商业级 macOS 自动更新系统、Apple 公证与一键发版流水线
+1. **统一 SemVer 单一版本源与双通道配置**：
+   - 新增根目录 `VERSION` 文件（严格 `MAJOR.MINOR.PATCH`），`BuildMacOS.ReadProjectVersion` 与 `tools/release_macos.sh` 统一计算单调递增构建号 `major * 1_000_000 + minor * 1_000 + patch` 并同步写入 `PlayerSettings.bundleVersion`、`Info.plist`（`CFBundleShortVersionString` / `CFBundleVersion`）与 `update-manifest.json`。
+   - `RemasterGameConfig.asset` 扩展 `githubRepository`、`updateManifestUrl`（Stable）、`betaManifestUrl`（Beta）、`updatePublicKeyBase64`（RSA-3072 SPKI DER 公钥）、`requireCryptographicSignature`、`checkUpdatesOnStartup`、`updateRequestTimeoutSec` 配置项，默认走 GitHub CDN 302 零 API 限流。
+2. **商业级原生自动更新引擎（`AutoUpdater.cs` + `AutoUpdaterUI.cs`）**：
+   - 零外部框架与新增 UPM 模块，基于 Unity 6 `.NET Standard 2.1` 原生 `HttpClient` + `RSA`（RSA-3072 SHA-256 PKCS#1 v1.5）+ `SHA256`。
+   - **完整安全信任链**：离线 RSA-3072 私钥签名规范化清单负载（`~/.config/undead-slayer/update_signing_private.pem`，不入库）、客户端内置公钥强验签（防止托管/CDN 篡改）、302 最终落地 HTTPS 校验、`minMacOS` 系统版本强拦截、64 位 SHA-256 校验、解压后 Bundle ID 与 `CFBundleShortVersionString`/`CFBundleVersion` 防死循环核对，以及 Apple `codesign --verify --deep --strict`。
+   - **断点续传、增量差分补丁与闭环体验**：支持 HTTP `Range` 字节级断点续传；优先拉取 `tools/build_delta.py` 生成的增量差分补丁并用 APFS CoW 克隆（`cp -cR`）重建校验（小版本更新由 ~135 MB 降至 ~0.5 MB，异常自动无缝回退整包 `.zip`）；独立 POSIX shell 原子 `mv` 替换（兼容僵尸态 `Z` 检测与失败回滚）+ 重启后成功/失败闭环提示；只读 DMG `/Volumes` 或 `AppTranslocation` 自动降级下载 `.dmg` 并在 Finder 打开；支持 Stable/Beta 通道切换。
+3. **Apple Developer ID 签名公证与一键发版工具链**：
+   - 新增 Unity 6 Mono ARM64 Hardened Runtime 权限文件 `tools/Entitlements.plist` 与由内到外签名/公证/装订脚本 `tools/sign_and_notarize.sh`（支持 `--sign auto` 自动识别 `Developer ID Application` 证书，通过 `xcrun notarytool` Keychain Profile 完成 `.app` 与 `.dmg` 双向公证及 `xcrun stapler staple` 离线票据装订）。
+   - 新增 `tools/setup_release_keys.sh`（一键生成离线 RSA-3072 密钥对并写入公钥）与 `tools/build_delta.py`（自动比对 `Builds/prev/UndeadSlayer.app` 生成差分包）；`tools/release_macos.sh` 一键串联自检、测试、签名公证、增量包、RSA-3072 清单签名与 `gh release create` 发布。
+   - `tools/audit_scripts.py` 扩展至 **16 项** 门禁，`ProjectIntegrityTests.cs` 扩充至 **33 项** EditMode 自动化测试（含真实 OpenSSL RSA-3072 → Unity C# 跨端验签防篡改及真实 `build_delta.py` → `ApplyDeltaPackageToBundle` 端到端测试）。
+
+
 
 
 

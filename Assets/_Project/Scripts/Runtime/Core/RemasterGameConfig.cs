@@ -94,6 +94,29 @@ public sealed class RemasterGameConfig : ScriptableObject
 	[Range(0.1f, 1.5f)]
 	public float proceduralAudioMasterGain = 1.0f;
 
+	[Header("macOS GitHub Auto-Update")]
+	[Tooltip("GitHub 仓库标识（owner/repo）")]
+	public string githubRepository = "z23cc/undead-slayer-macos";
+
+	[Tooltip("正式版通道（Stable）静态清单地址（走 CDN 302，无 API 限流）")]
+	public string updateManifestUrl = "https://github.com/z23cc/undead-slayer-macos/releases/latest/download/update-manifest.json";
+
+	[Tooltip("测试版通道（Beta）静态清单地址")]
+	public string betaManifestUrl = "https://github.com/z23cc/undead-slayer-macos/releases/download/beta/update-manifest.json";
+
+	[Tooltip("RSA-3072 更新验签公钥（SPKI DER Base64，由 tools/setup_release_keys.sh 写入）")]
+	public string updatePublicKeyBase64 = "";
+
+	[Tooltip("当配置了公钥时，强制校验清单的 RSA-3072 SHA-256 非对称数字签名")]
+	public bool requireCryptographicSignature = true;
+
+	[Tooltip("启动进入标题页时默认开启后台静默检查更新")]
+	public bool checkUpdatesOnStartup = true;
+
+	[Tooltip("检查更新单次网络请求超时时间（秒）")]
+	[Range(5, 60)]
+	public int updateRequestTimeoutSec = 15;
+
 	private static RemasterGameConfig cachedInstance;
 
 	private static bool loadAttempted;
