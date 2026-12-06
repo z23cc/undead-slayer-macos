@@ -1,6 +1,9 @@
 #if UNITY_EDITOR
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Xml;
+using System.Xml.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -90,6 +93,7 @@ public static class BuildMacOS
         BuildSummary summary = report.summary;
         if (summary.result == BuildResult.Succeeded)
         {
+            SanitizeInfoPlist(appPath);
             Debug.Log("[BuildMacOS] SUCCESS: " + appPath + " (" + summary.totalSize + " bytes)");
         }
         else
@@ -97,6 +101,97 @@ public static class BuildMacOS
             Debug.LogError("[BuildMacOS] FAILED: " + summary.result + " errors=" + summary.totalErrors);
             EditorApplication.Exit(1);
         }
+    }
+
+    /// <summary>
+    /// 规范化 macOS Info.plist：写入中文本地化声明、有效构建版本号、Retina 高分标记与 Apple 手柄元数据，
+    /// 并移除纯单机离线应用不需要的 NSAllowsArbitraryLoads 明文网络放行项。
+    /// </summary>
+    private static void SanitizeInfoPlist(string appPath)
+    {
+        string plistPath = Path.Combine(appPath, "Contents", "Info.plist");
+        if (!File.Exists(plistPath))
+        {
+            return;
+        }
+        XDocument doc = XDocument.Load(plistPath);
+        XElement dict = doc.Root != null ? doc.Root.Element("dict") : null;
+        if (dict == null)
+        {
+            return;
+        }
+
+        SetPlistValue(dict, "CFBundleDevelopmentRegion", new XElement("string", "zh_CN"));
+        SetPlistValue(dict, "CFBundleVersion", new XElement("string", "31702"));
+        SetPlistValue(dict, "NSHighResolutionCapable", new XElement("true"));
+        SetPlistValue(dict, "GCSupportsControllerUserInteraction", new XElement("true"));
+        SetPlistValue(
+            dict,
+            "CFBundleLocalizations",
+            new XElement("array", new XElement("string", "zh_CN"), new XElement("string", "en"))
+        );
+        RemovePlistKey(dict, "NSAppTransportSecurity");
+
+        XmlWriterSettings settings = new XmlWriterSettings
+        {
+            Encoding = new UTF8Encoding(false),
+            Indent = true,
+            IndentChars = "  ",
+            NewLineChars = "\n"
+        };
+        string xmlText;
+        using (MemoryStream ms = new MemoryStream())
+        {
+            using (XmlWriter writer = XmlWriter.Create(ms, settings))
+            {
+                doc.Save(writer);
+            }
+            xmlText = Encoding.UTF8.GetString(ms.ToArray());
+        }
+        // .NET XDocument 对无内部子集的 DTD 会输出多余的 "[]"，Apple plutil 不允许该语法
+        xmlText = xmlText.Replace("PropertyList-1.0.dtd\"[]>", "PropertyList-1.0.dtd\">");
+        File.WriteAllText(plistPath, xmlText + "\n", new UTF8Encoding(false));
+        Debug.Log("[BuildMacOS] Sanitized Info.plist: " + plistPath);
+    }
+
+    private static void SetPlistValue(XElement dict, string keyName, XElement valueElement)
+    {
+        XElement existingKey = dict.Elements("key").FirstOrDefault(e => e.Value == keyName);
+        if (existingKey != null)
+        {
+            XNode next = existingKey.NextNode;
+            while (next != null && !(next is XElement))
+            {
+                next = next.NextNode;
+            }
+            if (next is XElement existingVal)
+            {
+                existingVal.ReplaceWith(valueElement);
+                return;
+            }
+            existingKey.AddAfterSelf(valueElement);
+            return;
+        }
+        dict.Add(new XElement("key", keyName), valueElement);
+    }
+
+    private static void RemovePlistKey(XElement dict, string keyName)
+    {
+        XElement existingKey = dict.Elements("key").FirstOrDefault(e => e.Value == keyName);
+        if (existingKey == null)
+        {
+            return;
+        }
+        XNode next = existingKey.NextNode;
+        while (next != null && !(next is XElement))
+        {
+            next = next.NextNode;
+        }
+        if (next is XElement existingVal)
+        {
+            existingVal.Remove();
+        }
+        existingKey.Remove();
     }
 }
 #endif

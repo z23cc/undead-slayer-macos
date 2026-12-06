@@ -10,14 +10,14 @@
 
 - **原生 Apple Silicon + Metal 渲染**：纯 `arm64` Mach-O 可执行文件，零 Rosetta 转译，Retina 高分屏 + 4× MSAA + VSync + 120 FPS（ProMotion 高刷支持）。
 - **实时高清画质重制（支持设置/暂停菜单一键开关对比）**：
-  - 升级全工程 5 大主力 3D Shader（112 个材质）：明亮冷暖半球环境光、纹理引导金属高光、菲涅尔轮廓边缘光、养成界面的影棚主光；
-  - 轻量 3D 后处理管线（Dual-Filter Kawase Bloom 辉光 + CAS 锐化 + 保亮柔和高光肩部 + 智能自然饱和度），严格跳过 UI 相机保证文字锐利；
-  - 全部 114 张 3D 贴图启用 Kaiser Mipmap + 三线性过滤 + Aniso 8，彻底消除斜视角地面闪烁。
+  - 升级全工程 5 大主力 3D Shader（112 个材质）：明亮冷暖半球环境光、纹理引导金属高光、菲涅尔轮廓边缘光、养成界面影棚主光、Apple Silicon Metal 实时软阴影与战场地面程序化微浮雕质感；
+  - 228 张高可见度 2012 美术贴图完成 2× 预乘 Alpha 保边高清超分（世界大地图 2048²、标题背景 1920×1280、立绘 1024²、Boss/角色 3D 贴图 512²），配合 Metal **BC7** 硬件压缩 + Kaiser Mipmap + Aniso 8 + 可选 `4× / 8× MSAA` 与 `60 / 120 / 无限制` 帧率档位；
+  - 轻量 3D 后处理管线（Dual-Filter Kawase Bloom 辉光 + CAS 锐化 + 保亮柔和高光肩部 + 智能自然饱和度），严格跳过 UI 相机保证文字锐利；按 `F3` 可随时显隐左上角极简实时帧率/帧时间监视条。
 - **原生桌面键鼠 + 蓝牙/USB 实体手柄操盘**（保留原版贴身自动连招，亦可在设置中切回纯鼠标模式）：
   - **全面桌面分辨率与 Retina 适配**：基于 Unity 6 `DisplayInfo` 自动按显示器工作区（避开菜单栏/Dock/刘海）选择最佳默认窗口尺寸；标题/大地图/战斗设置均内置「显示模式（全屏/窗口）」与「分辨率档位（16:9 / 16:10 / 3:2 无黑边 / 21:9 / 原生）」切换并持久化记忆（含窗口拖拽自动记忆）；
   - **全场景宽屏视觉优化**：3D 战场、3D 过场与世界大地图支持最高 21:9 真宽屏全视野（含超宽屏边界防穿帮与全屏模态暗化）；纯 2D 菜单采用等比 3:2 居中 + 暗墨渐变暖铜细边画框；
   - 世界地图支持鼠标滚轮缩放。
-- **纯单机离线体验**：离线玉石/商城逻辑、封印之洞 30 人本地排行榜、跨设备明文 JSON 一键存档备份与恢复（剪贴板 + 本地文件）。
+- **纯单机离线体验**：离线玉石/商城逻辑、封印之洞 30 人本地排行榜、**3 槽位本地多存档系统**（独立保存/读取/清空并显示等级/进度/金币摘要）与跨设备明文 JSON 备份恢复（剪贴板 + 本地文件 + Finder 一键打开存档目录）。
 
 ---
 
@@ -35,8 +35,9 @@
 | 大地图缩放 & 全列表滚动 | **鼠标滚轮 / 触控板** | — |
 | 剧情对白推进 / 跳过 | `Space` / `Enter` / 鼠标左键 | `A` |
 | 暂停 / 恢复 / 返回 / 退出确认 | `Esc`（切后台自动静音并暂停战斗） | `Start / Menu` |
-| 无边框全屏 / 窗口切换 | `Cmd + F` / `F11` / `Alt + Enter` | — |
-| 显隐底部键位提示条 | `H` | — |
+| 大地图快捷进入养成 / 直接出击 | `F` 铁匠 / `C` 属性 / `K` 技能 / `P` 战宠 / `A` 图鉴 / `Enter` 出击 | — |
+| 无边框全屏 / 窗口切换 | `Cmd + F` / `F11` / `Alt + Enter`（支持自定义改键） | — |
+| 显隐底部键位提示条 / 左上角性能 HUD | `H`（提示条） / `F3`（FPS 与帧时间） | — |
 
 ---
 
@@ -81,12 +82,14 @@ undead-slayer-macos/
 │   │   │   │   ├── Core/                    # DesktopPlatform / ScreenAdapter / GraphicsRemaster / SaveBackup / Crypto 等
 │   │   │   │   ├── Data/                    # 静态配置表 (DB_*)、双语文本表 (Language_*) 与数据结构
 │   │   │   │   ├── Gameplay/                # 刷怪、关卡流程、剧情、战宠、建筑与掉落
-│   │   │   │   ├── Input/                   # 桌面键鼠 + 实体手柄输入 (VirtualGamepad.cs)
+│   │   │   │   ├── Input/                   # 桌面键鼠/手柄输入 (VirtualGamepad.cs) 与自定义改键 (KeyBindings.cs)
 │   │   │   │   ├── UI/                      # 全场景 UI、HUD、背包、排行榜与弹窗
 │   │   │   │   └── VFX/                     # 特效、粒子、阴影与拖尾
-│   │   │   └── Editor/                      # 编辑器专用程序集 (UndeadSlayer.Editor.asmdef)
-│   │   │       ├── Assets/OptimizeMacOSAssets.cs # macOS Metal 专属 BC7 纹理 + Vorbis/Streaming 音频优化
-│   │   │       └── Build/BuildMacOS.cs      # Unity 6 无头 macOS ARM64 (Metal) 构建脚本
+│   │   │   ├── Editor/                      # 编辑器专用程序集 (UndeadSlayer.Editor.asmdef)
+│   │   │   │   ├── Assets/OptimizeMacOSAssets.cs # macOS Metal 专属 BC7 纹理 + Vorbis/Streaming 音频优化
+│   │   │   │   └── Build/BuildMacOS.cs      # Unity 6 无头 macOS ARM64 (Metal) 构建与 Info.plist 规范脚本
+│   │   │   └── Tests/                       # Unity 6 自动化测试套件 (UndeadSlayer.Tests.Editor.asmdef)
+│   │   │       └── Editor/ProjectIntegrityTests.cs
 │   │   └── Settings/
 │   │       ├── Icons/app_icon_512.png       # 512×512 高清应用图标
 │   │       └── link.xml                     # Managed Code Stripping 保留清单
@@ -129,8 +132,8 @@ cd undead-slayer-macos
 ### 2. 一键构建并直接启动 macOS 原生应用
 ```bash
 ./tools/build_macos.sh --launch
-# 可选：一键生成可分发的压缩 .dmg 安装镜像
-./tools/build_macos.sh --dmg
+# 完整自检 + Unity 6 EditMode 测试 + 压缩 .dmg 安装镜像
+./tools/build_macos.sh --test --dmg
 ```
 构建产物输出至 `Builds/UndeadSlayer.app`（原生 `arm64` Mach-O + Metal，自动完成 Ad-hoc 签名），编译日志位于 `Logs/build-macos.log`。
 

@@ -89,6 +89,32 @@ public class UI_intro : MonoBehaviour
 
 	private string backupStatus = string.Empty;
 
+	private bool showSaveSlots;
+
+	private bool showKeybinds;
+
+	private int rebindListening = -1;
+
+	private SaveBackup.SlotSummary[] slotSummaries = new SaveBackup.SlotSummary[SaveBackup.SlotCount];
+
+	private void RefreshSlotSummaries()
+	{
+		for (int i = 0; i < SaveBackup.SlotCount; i++)
+		{
+			slotSummaries[i] = SaveBackup.GetSlotSummary(i);
+		}
+	}
+
+	private void SyncStateAfterSaveLoad()
+	{
+		iscontinue = PlayerPrefs.GetInt("IsContinue");
+		language = PlayerPrefs.GetInt("language");
+		vol_bgm = PlayerPrefs.GetFloat("vol_bgm", 1f);
+		vol_master = PlayerPrefs.GetFloat("vol_master", 1f);
+		AudioListener.volume = vol_master;
+		base.GetComponent<AudioSource>().volume = vol_bgm;
+	}
+
 	/// <summary>
 	/// 初始化输入与目标帧率，读取或自动检测系统语言及音频设置，并加载版本配置文本。
 	/// </summary>
@@ -309,97 +335,176 @@ public class UI_intro : MonoBehaviour
 		if (option)
 		{
 			GUI.enabled = true;
-			// 将屏幕鼠标 X 坐标映射到 480 逻辑宽度的滑条区间 [214, 340]（跨度 126）
-			if (slideon)
-			{
-				vol_bgm = (ScreenAdapter.ScreenToLogicalX(Input.mousePosition.x) - 214f) / 126f;
-				vol_bgm = Mathf.Clamp(vol_bgm, 0f, 1f);
-			}
-			else if (slideon2)
-			{
-				vol_master = (ScreenAdapter.ScreenToLogicalX(Input.mousePosition.x) - 214f) / 126f;
-				vol_master = Mathf.Clamp(vol_master, 0f, 1f);
-			}
 			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), bg_pause);
-			GUI.DrawTexture(Crypto.Rect2(112f, 52f, 256f, 268f), bg_option);
-			GUI.Label(Crypto.Rect2(128f, 72f, 70f, 16f), Language.intxt[language, 302], "txt12_w");
-			GUI.Label(Crypto.Rect2(128f, 104f, 70f, 16f), Language.intxt[language, 244], "txt12_w");
-			if (GUI.Button(Crypto.Rect2(124f, 134f, 58f, 26f), Language.intxt[language, 246], bt_yesno))
+			if (showKeybinds)
 			{
-				language = (language + 1) % 2;
-				PlayerPrefs.SetInt("language", language);
-			}
-			if (GUI.Button(Crypto.Rect2(186f, 134f, 82f, 26f), GraphicsRemaster.GetToggleLabel(language, true), bt_yesno))
-			{
-				GraphicsRemaster.Toggle();
-			}
-			if (GUI.Button(Crypto.Rect2(272f, 134f, 82f, 26f), VirtualGamepad.GetToggleLabel(language, true), bt_yesno))
-			{
-				VirtualGamepad.Toggle();
-			}
-			if (DesktopPlatform.IsDesktop)
-			{
-				if (GUI.Button(Crypto.Rect2(124f, 164f, 92f, 26f), DesktopPlatform.GetDisplayModeLabel(language, true), bt_yesno))
+				if (KeyBindings.DrawRebindOverlay(language, bg_option, bt_yesno, ref rebindListening))
 				{
-					DesktopPlatform.ToggleFullscreen();
+					showKeybinds = false;
 				}
-				if (GUI.Button(Crypto.Rect2(220f, 164f, 134f, 26f), DesktopPlatform.GetResolutionLabel(language, true), bt_yesno))
+				GUI.enabled = false;
+			}
+			else if (showSaveSlots)
+			{
+				if (!string.IsNullOrEmpty(backupStatus))
 				{
-					DesktopPlatform.CycleResolution(1);
+					GUI.Box(Crypto.Rect2(72f, 8f, 336f, 22f), backupStatus);
 				}
-			}
-			if (GUI.RepeatButton(Crypto.Rect2(200f, 65f, 152f, 32f), string.Empty, bar_slide))
-			{
-				slideon2 = true;
-			}
-			else if (slideon2)
-			{
-				AudioListener.volume = vol_master;
-				slideon2 = false;
-			}
-			GUI.DrawTexture(Crypto.Rect2(vol_master * 126f + 206f, 73f, 16f, 16f), ico_slide);
-			if (GUI.RepeatButton(Crypto.Rect2(200f, 97f, 152f, 32f), string.Empty, bar_slide))
-			{
-				slideon = true;
-			}
-			else if (slideon)
-			{
-				base.GetComponent<AudioSource>().volume = vol_bgm;
-				slideon = false;
-			}
-			GUI.DrawTexture(Crypto.Rect2(vol_bgm * 126f + 206f, 105f, 16f, 16f), ico_slide);
-			if (!string.IsNullOrEmpty(backupStatus))
-			{
-				GUI.Box(Crypto.Rect2(112f, 26f, 256f, 22f), backupStatus);
-			}
-			if (GUI.Button(Crypto.Rect2(124f, 196f, 55f, 28f), (language == 1) ? "备份" : "Backup", bt_yesno))
-			{
-				SaveBackup.Export(out backupStatus, language);
-			}
-			if (GUI.Button(Crypto.Rect2(183f, 196f, 55f, 28f), (language == 1) ? "恢复" : "Load", bt_yesno))
-			{
-				if (SaveBackup.Import(out backupStatus, language))
+				GUI.DrawTexture(Crypto.Rect2(60f, 32f, 360f, 266f), bg_option);
+				GUI.Label(Crypto.Rect2(72f, 42f, 336f, 18f), (language == 1) ? "多槽位本地存档管理（3 槽位 + JSON 备份）" : "Multi-Slot Save Manager (3 Slots + JSON)", "txt12_w");
+				for (int slotIdx = 0; slotIdx < SaveBackup.SlotCount; slotIdx++)
 				{
-					iscontinue = PlayerPrefs.GetInt("IsContinue");
-					language = PlayerPrefs.GetInt("language");
-					vol_bgm = PlayerPrefs.GetFloat("vol_bgm", 1f);
-					vol_master = PlayerPrefs.GetFloat("vol_master", 1f);
+					float rowY = 66f + slotIdx * 54f;
+					SaveBackup.SlotSummary s = slotSummaries[slotIdx];
+					string slotInfo;
+					if (s.exists)
+					{
+						slotInfo = (language == 1)
+							? ("槽位" + (slotIdx + 1) + "  Lv." + s.heroLevel + "  通关" + s.clearedStages + "  金" + s.coin + " 玉" + s.jade + "  " + s.savedAtDisplay)
+							: ("Slot " + (slotIdx + 1) + "  Lv." + s.heroLevel + "  Stg " + s.clearedStages + "  G:" + s.coin + " J:" + s.jade);
+					}
+					else
+					{
+						slotInfo = (language == 1) ? ("槽位 " + (slotIdx + 1) + "  —  空存档") : ("Slot " + (slotIdx + 1) + "  —  Empty");
+					}
+					GUI.Box(Crypto.Rect2(74f, rowY, 332f, 20f), slotInfo);
+					if (GUI.Button(Crypto.Rect2(74f, rowY + 22f, 104f, 24f), (language == 1) ? "保存到此槽" : "Save Here", bt_yesno))
+					{
+						SaveBackup.SaveToSlot(slotIdx, out backupStatus, language);
+						RefreshSlotSummaries();
+					}
+					if (GUI.Button(Crypto.Rect2(186f, rowY + 22f, 104f, 24f), (language == 1) ? "读取此槽" : "Load Slot", bt_yesno))
+					{
+						if (SaveBackup.LoadFromSlot(slotIdx, out backupStatus, language))
+						{
+							SyncStateAfterSaveLoad();
+						}
+					}
+					if (GUI.Button(Crypto.Rect2(298f, rowY + 22f, 108f, 24f), (language == 1) ? "清空" : "Clear", bt_yesno))
+					{
+						SaveBackup.DeleteSlot(slotIdx, out backupStatus, language);
+						RefreshSlotSummaries();
+					}
+				}
+				if (GUI.Button(Crypto.Rect2(74f, 236f, 78f, 26f), (language == 1) ? "导出JSON" : "Export", bt_yesno))
+				{
+					SaveBackup.Export(out backupStatus, language);
+				}
+				if (GUI.Button(Crypto.Rect2(158f, 236f, 78f, 26f), (language == 1) ? "导入JSON" : "Import", bt_yesno))
+				{
+					if (SaveBackup.Import(out backupStatus, language))
+					{
+						SyncStateAfterSaveLoad();
+					}
+				}
+				if (GUI.Button(Crypto.Rect2(242f, 236f, 78f, 26f), (language == 1) ? "打开目录" : "Folder", bt_yesno))
+				{
+					SaveBackup.OpenBackupFolder(out backupStatus, language);
+				}
+				if (GUI.Button(Crypto.Rect2(326f, 236f, 80f, 26f), (language == 1) ? "返回" : "Back", bt_yesno))
+				{
+					showSaveSlots = false;
+				}
+				GUI.enabled = false;
+			}
+			else
+			{
+				// 将屏幕鼠标 X 坐标映射到 480 逻辑宽度的滑条区间 [214, 340]（跨度 126）
+				if (slideon)
+				{
+					vol_bgm = (ScreenAdapter.ScreenToLogicalX(Input.mousePosition.x) - 214f) / 126f;
+					vol_bgm = Mathf.Clamp(vol_bgm, 0f, 1f);
+				}
+				else if (slideon2)
+				{
+					vol_master = (ScreenAdapter.ScreenToLogicalX(Input.mousePosition.x) - 214f) / 126f;
+					vol_master = Mathf.Clamp(vol_master, 0f, 1f);
+				}
+				GUI.DrawTexture(Crypto.Rect2(112f, 34f, 256f, 276f), bg_option);
+				GUI.Label(Crypto.Rect2(128f, 52f, 70f, 16f), Language.intxt[language, 302], "txt12_w");
+				GUI.Label(Crypto.Rect2(128f, 82f, 70f, 16f), Language.intxt[language, 244], "txt12_w");
+				if (GUI.RepeatButton(Crypto.Rect2(200f, 45f, 152f, 32f), string.Empty, bar_slide))
+				{
+					slideon2 = true;
+				}
+				else if (slideon2)
+				{
 					AudioListener.volume = vol_master;
-					base.GetComponent<AudioSource>().volume = vol_bgm;
+					slideon2 = false;
 				}
+				GUI.DrawTexture(Crypto.Rect2(vol_master * 126f + 206f, 53f, 16f, 16f), ico_slide);
+				if (GUI.RepeatButton(Crypto.Rect2(200f, 75f, 152f, 32f), string.Empty, bar_slide))
+				{
+					slideon = true;
+				}
+				else if (slideon)
+				{
+					base.GetComponent<AudioSource>().volume = vol_bgm;
+					slideon = false;
+				}
+				GUI.DrawTexture(Crypto.Rect2(vol_bgm * 126f + 206f, 83f, 16f, 16f), ico_slide);
+				if (GUI.Button(Crypto.Rect2(124f, 112f, 58f, 26f), Language.intxt[language, 246], bt_yesno))
+				{
+					language = (language + 1) % 2;
+					PlayerPrefs.SetInt("language", language);
+				}
+				if (GUI.Button(Crypto.Rect2(186f, 112f, 82f, 26f), GraphicsRemaster.GetToggleLabel(language, true), bt_yesno))
+				{
+					GraphicsRemaster.Toggle();
+				}
+				if (GUI.Button(Crypto.Rect2(272f, 112f, 82f, 26f), VirtualGamepad.GetToggleLabel(language, true), bt_yesno))
+				{
+					VirtualGamepad.Toggle();
+				}
+				if (DesktopPlatform.IsDesktop)
+				{
+					if (GUI.Button(Crypto.Rect2(124f, 142f, 92f, 26f), DesktopPlatform.GetDisplayModeLabel(language, true), bt_yesno))
+					{
+						DesktopPlatform.ToggleFullscreen();
+					}
+					if (GUI.Button(Crypto.Rect2(220f, 142f, 134f, 26f), DesktopPlatform.GetResolutionLabel(language, true), bt_yesno))
+					{
+						DesktopPlatform.CycleResolution(1);
+					}
+					if (GUI.Button(Crypto.Rect2(124f, 172f, 74f, 26f), DesktopPlatform.GetMsaaLabel(language), bt_yesno))
+					{
+						DesktopPlatform.ToggleMsaa();
+					}
+					if (GUI.Button(Crypto.Rect2(202f, 172f, 74f, 26f), DesktopPlatform.GetFpsCapLabel(language), bt_yesno))
+					{
+						DesktopPlatform.CycleFpsCap();
+					}
+					if (GUI.Button(Crypto.Rect2(280f, 172f, 74f, 26f), (language == 1) ? "改键" : "Keys", bt_yesno))
+					{
+						showKeybinds = true;
+						rebindListening = -1;
+					}
+				}
+				if (!string.IsNullOrEmpty(backupStatus))
+				{
+					GUI.Box(Crypto.Rect2(112f, 10f, 256f, 22f), backupStatus);
+				}
+				if (GUI.Button(Crypto.Rect2(124f, 204f, 96f, 28f), (language == 1) ? "多存档位" : "Save Slots", bt_yesno))
+				{
+					RefreshSlotSummaries();
+					showSaveSlots = true;
+				}
+				if (GUI.Button(Crypto.Rect2(224f, 204f, 62f, 28f), (language == 1) ? "目录" : "Folder", bt_yesno))
+				{
+					SaveBackup.OpenBackupFolder(out backupStatus, language);
+				}
+				if (GUI.Button(Crypto.Rect2(290f, 204f, 64f, 28f), Language.intxt[language, 0], bt_yesno))
+				{
+					option = false;
+					showSaveSlots = false;
+					showKeybinds = false;
+					rebindListening = -1;
+					backupStatus = string.Empty;
+					PlayerPrefs.SetFloat("vol_bgm", vol_bgm);
+					PlayerPrefs.SetFloat("vol_master", vol_master);
+				}
+				GUI.enabled = false;
 			}
-			if (GUI.Button(Crypto.Rect2(242f, 196f, 55f, 28f), (language == 1) ? "目录" : "Folder", bt_yesno))
-			{
-				SaveBackup.OpenBackupFolder(out backupStatus, language);
-			}
-			if (GUI.Button(Crypto.Rect2(301f, 196f, 55f, 28f), Language.intxt[language, 0], bt_yesno))
-			{
-				option = false;
-				backupStatus = string.Empty;
-				PlayerPrefs.SetFloat("vol_bgm", vol_bgm);
-				PlayerPrefs.SetFloat("vol_master", vol_master);
-			}
-			GUI.enabled = false;
 		}
 		if (GUI.Button(Crypto.Rect2(442f, 0f, 32f, 32f), string.Empty, bt_menu))
 		{

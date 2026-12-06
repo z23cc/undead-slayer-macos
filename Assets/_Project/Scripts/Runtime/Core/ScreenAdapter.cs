@@ -273,9 +273,9 @@ public static class ScreenAdapter
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 	private static void AutoInitialize()
 	{
-		// 防止游玩与过场期间自动熄屏，并启用 4x MSAA 抗锯齿与强制各向异性过滤
+		// 防止游玩与过场期间自动熄屏，桌面端沿用 DesktopPlatform 所选 4x/8x MSAA，移动端默认 4x MSAA
 		Screen.sleepTimeout = SleepTimeout.NeverSleep;
-		QualitySettings.antiAliasing = 4;
+		QualitySettings.antiAliasing = DesktopPlatform.IsDesktop ? DesktopPlatform.MsaaLevel : 4;
 		QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
 		EnsureRunner();
 	}

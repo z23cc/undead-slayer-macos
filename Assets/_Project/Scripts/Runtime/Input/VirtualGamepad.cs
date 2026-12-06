@@ -316,9 +316,18 @@ public static class VirtualGamepad
 				}
 			}
 
-			// 键盘 WASD / 方向键与实体手柄输入
-			float hx = Input.GetAxisRaw("Horizontal");
-			float hy = Input.GetAxisRaw("Vertical");
+			// 自定义键位 + 方向键 + 实体手柄摇杆统一合成方向向量
+			float hx = 0f;
+			float hy = 0f;
+			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveLeft)) || Input.GetKey(KeyCode.LeftArrow)) hx -= 1f;
+			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveRight)) || Input.GetKey(KeyCode.RightArrow)) hx += 1f;
+			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveDown)) || Input.GetKey(KeyCode.DownArrow)) hy -= 1f;
+			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveUp)) || Input.GetKey(KeyCode.UpArrow)) hy += 1f;
+			if (Mathf.Abs(hx) < 0.01f && Mathf.Abs(hy) < 0.01f)
+			{
+				hx = Input.GetAxisRaw("Horizontal");
+				hy = Input.GetAxisRaw("Vertical");
+			}
 			Vector2 axis = new Vector2(hx, hy);
 			if (axis.sqrMagnitude > 1f)
 			{
@@ -330,10 +339,14 @@ public static class VirtualGamepad
 			}
 			moveVector = axis;
 
+			KeyCode dodgeKey = KeyBindings.Get(KeyBindings.GameAction.Dodge);
+			KeyCode chargeKey = KeyBindings.Get(KeyBindings.GameAction.Charge);
+			KeyCode grabKey = KeyBindings.Get(KeyBindings.GameAction.Grab);
+
 			bool hwChargeHeld = false;
 			if (isRideMode)
 			{
-				if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.JoystickButton0))
+				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.JoystickButton0))
 				{
 					jumpPending = true;
 				}
@@ -355,43 +368,43 @@ public static class VirtualGamepad
 					}
 				}
 
-				if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift)
+				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift)
 					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton5))))
 				{
 					dodgePending = true;
 				}
-				if (Input.GetKey(KeyCode.J) || (!lbHeld && Input.GetKey(KeyCode.JoystickButton0)))
+				if (Input.GetKey(chargeKey) || (!lbHeld && Input.GetKey(KeyCode.JoystickButton0)))
 				{
 					hwChargeHeld = true;
 				}
-				if (Input.GetKeyDown(KeyCode.J) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton0)))
+				if (Input.GetKeyDown(chargeKey) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton0)))
 				{
 					if (activeHero != null && activeHero.IsExQteActive)
 					{
 						exQteTapPending = true;
 					}
 				}
-				if (Input.GetKeyDown(KeyCode.K) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.L)
+				if (Input.GetKeyDown(grabKey) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.L)
 					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton2) || Input.GetKeyDown(KeyCode.JoystickButton3))))
 				{
 					grabPending = true;
 				}
 				if (activeHero != null)
 				{
-					if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) activeHero.TriggerDesktopSkill(0);
-					else if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) activeHero.TriggerDesktopSkill(1);
-					else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) activeHero.TriggerDesktopSkill(2);
-					else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) activeHero.TriggerDesktopSkill(3);
-					else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) activeHero.TriggerDesktopSkill(4);
-					else if (Input.GetKeyDown(KeyCode.Q) || (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8))))
+					if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill1)) || Input.GetKeyDown(KeyCode.Keypad1)) activeHero.TriggerDesktopSkill(0);
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill2)) || Input.GetKeyDown(KeyCode.Keypad2)) activeHero.TriggerDesktopSkill(1);
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill3)) || Input.GetKeyDown(KeyCode.Keypad3)) activeHero.TriggerDesktopSkill(2);
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill4)) || Input.GetKeyDown(KeyCode.Keypad4)) activeHero.TriggerDesktopSkill(3);
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill5)) || Input.GetKeyDown(KeyCode.Keypad5)) activeHero.TriggerDesktopSkill(4);
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly)) || (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8))))
 					{
 						activeHero.TriggerDesktopGeneralSwitch();
 					}
-					else if (Input.GetKeyDown(KeyCode.R) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton9)))
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.PetHorse)) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton9)))
 					{
 						activeHero.TriggerDesktopPet(0);
 					}
-					else if (Input.GetKeyDown(KeyCode.F))
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.PetEagle)))
 					{
 						activeHero.TriggerDesktopPet(1);
 					}
@@ -421,7 +434,14 @@ public static class VirtualGamepad
 			float w = Screen.width;
 			float h = Screen.height;
 
-			// EX QTE 窗口期在底部中央弹出金色脉动「[J] 追击!」提示（高分 Retina 屏自适应缩放）
+			string chargeLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.Charge));
+			string dodgeLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.Dodge));
+			string grabLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.Grab));
+			string allyLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly));
+			string horseLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.PetHorse));
+			string eagleLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.PetEagle));
+
+			// EX QTE 窗口期在底部中央弹出金色脉动「[蓄力键] 追击!」提示（高分 Retina 屏自适应缩放）
 			if (!isRideMode && activeHero != null && activeHero.IsExQteActive)
 			{
 				float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 20f);
@@ -430,7 +450,7 @@ public static class VirtualGamepad
 				Rect qteRect = new Rect((w - qteW) * 0.5f, h - qteH - Mathf.Max(52f, h * 0.082f), qteW, qteH);
 				GUI.color = new Color(0.18f, 0.11f, 0.02f, 0.78f * pulse);
 				GUI.DrawTexture(qteRect, hintBgTex);
-				string qteText = (lang == 1) ? "[J] 追击!" : "[J] EX COMBO!";
+				string qteText = (lang == 1) ? ("[" + chargeLabel + "] 追击!") : ("[" + chargeLabel + "] EX COMBO!");
 				DrawShadowedLabel(qteRect, qteText, qteStyle, new Color(1.0f, 0.90f, 0.42f, 1.0f));
 			}
 
@@ -444,14 +464,14 @@ public static class VirtualGamepad
 			if (isRideMode)
 			{
 				hintText = (lang == 1)
-					? "WASD 控马  |  Space/右键 跳跃  |  Esc 暂停  |  Cmd+F 全屏  |  H 隐藏提示"
-					: "WASD Steer  |  Space/RMB Jump  |  Esc Pause  |  Cmd+F Fullscreen  |  H Hide";
+					? ("移动控马  |  " + dodgeLabel + "/右键 跳跃  |  Esc 暂停  |  Cmd+F 全屏  |  F3 帧率  |  H 隐藏")
+					: ("Move Steer  |  " + dodgeLabel + "/RMB Jump  |  Esc Pause  |  Cmd+F Full  |  F3 FPS  |  H Hide");
 			}
 			else
 			{
 				hintText = (lang == 1)
-					? "WASD 移动  |  Space/右键 闪避  |  J 长按蓄力/追击  |  K 擒拿  |  1-5 技能  |  Q 副将  |  R/F 战宠  |  Cmd+F 全屏  |  H 隐藏"
-					: "WASD Move  |  Space/RMB Roll  |  J Charge/EX  |  K Grab  |  1-5 Skills  |  Q Ally  |  R/F Pet  |  Cmd+F Full  |  H Hide";
+					? ("移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力/追击  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + horseLabel + "/" + eagleLabel + " 战宠  |  F3 帧率  |  H 隐藏")
+					: ("Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skills  |  " + allyLabel + " Ally  |  " + horseLabel + "/" + eagleLabel + " Pet  |  F3 FPS  |  H Hide");
 			}
 
 			float barH = Mathf.Clamp(h * 0.036f, 28f, 76f);

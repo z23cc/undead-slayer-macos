@@ -19,6 +19,12 @@ public static class DesktopPlatform
 
 	private const string WindowHeightPrefKey = "desktop_window_h";
 
+	private const string MsaaPrefKey = "desktop_msaa";
+
+	private const string FpsCapPrefKey = "desktop_fps_cap";
+
+	private const string PerfHudPrefKey = "desktop_perf_hud";
+
 	private const int MinWindowWidth = 960;
 
 	private const int MinWindowHeight = 640;
@@ -44,6 +50,27 @@ public static class DesktopPlatform
 	private static int savedWindowWidth = 1440;
 
 	private static int savedWindowHeight = 900;
+
+	private static int msaaLevel = 8;
+
+	private static int fpsCap = 120;
+
+	private static bool showPerfHud;
+
+	public static int MsaaLevel
+	{
+		get { return msaaLevel; }
+	}
+
+	public static int FpsCap
+	{
+		get { return fpsCap; }
+	}
+
+	public static bool ShowPerfHud
+	{
+		get { return showPerfHud; }
+	}
 
 	public static bool IsDesktop
 	{
@@ -93,8 +120,79 @@ public static class DesktopPlatform
 	private static void InitBeforeScene()
 	{
 		showKeyHints = PlayerPrefs.GetInt(HintPrefKey, 1) != 0;
-		QualitySettings.vSyncCount = 1;
-		Application.targetFrameRate = 120;
+		msaaLevel = (PlayerPrefs.GetInt(MsaaPrefKey, 8) >= 8) ? 8 : 4;
+		int savedFps = PlayerPrefs.GetInt(FpsCapPrefKey, 120);
+		fpsCap = (savedFps == 60 || savedFps == 120 || savedFps == 0) ? savedFps : 120;
+		showPerfHud = PlayerPrefs.GetInt(PerfHudPrefKey, 0) != 0;
+		ApplyGraphicsQualitySettings();
+	}
+
+	private static void ApplyGraphicsQualitySettings()
+	{
+		QualitySettings.antiAliasing = msaaLevel;
+		if (fpsCap == 120)
+		{
+			QualitySettings.vSyncCount = 1;
+			Application.targetFrameRate = 120;
+		}
+		else if (fpsCap == 60)
+		{
+			QualitySettings.vSyncCount = 0;
+			Application.targetFrameRate = 60;
+		}
+		else
+		{
+			QualitySettings.vSyncCount = 0;
+			Application.targetFrameRate = -1;
+		}
+	}
+
+	public static void ToggleMsaa()
+	{
+		msaaLevel = (msaaLevel >= 8) ? 4 : 8;
+		PlayerPrefs.SetInt(MsaaPrefKey, msaaLevel);
+		PlayerPrefs.Save();
+		ApplyGraphicsQualitySettings();
+	}
+
+	public static void CycleFpsCap()
+	{
+		if (fpsCap == 120)
+		{
+			fpsCap = 60;
+		}
+		else if (fpsCap == 60)
+		{
+			fpsCap = 0;
+		}
+		else
+		{
+			fpsCap = 120;
+		}
+		PlayerPrefs.SetInt(FpsCapPrefKey, fpsCap);
+		PlayerPrefs.Save();
+		ApplyGraphicsQualitySettings();
+	}
+
+	public static void TogglePerfHud()
+	{
+		showPerfHud = !showPerfHud;
+		PlayerPrefs.SetInt(PerfHudPrefKey, showPerfHud ? 1 : 0);
+		PlayerPrefs.Save();
+	}
+
+	public static string GetMsaaLabel(int language)
+	{
+		return "MSAA " + msaaLevel + "x";
+	}
+
+	public static string GetFpsCapLabel(int language)
+	{
+		if (fpsCap == 0)
+		{
+			return (language == 1) ? "帧率:不限" : "FPS:Max";
+		}
+		return fpsCap + " FPS";
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -442,6 +540,30 @@ public static class DesktopPlatform
 
 		private float pendingSaveTimer = -1f;
 
+		private float fpsAccumTime;
+
+		private int fpsAccumFrames;
+
+		private float displayedFps = 120f;
+
+		private float displayedMs = 8.3f;
+
+		private string cachedHudText = string.Empty;
+
+		private Texture2D hudBgTex;
+
+		private GUIStyle hudStyle;
+
+		private int hudCachedHeight = -1;
+
+		private void OnDestroy()
+		{
+			if (hudBgTex != null)
+			{
+				Destroy(hudBgTex);
+			}
+		}
+
 		private void OnApplicationFocus(bool hasFocus)
 		{
 			// 切换至其他桌面应用时自动静音，且在实时战斗中自动呼出暂停菜单，防止后台挨打
@@ -486,6 +608,30 @@ public static class DesktopPlatform
 				ToggleKeyHints();
 			}
 
+			// F3 键切换左上角极简性能监视条（FPS / 帧时间 / 分辨率 / MSAA）
+			if (Input.GetKeyDown(KeyCode.F3))
+			{
+				TogglePerfHud();
+			}
+
+			if (showPerfHud)
+			{
+				fpsAccumTime += Time.unscaledDeltaTime;
+				fpsAccumFrames++;
+				if (fpsAccumTime >= 0.25f)
+				{
+					displayedFps = fpsAccumFrames / fpsAccumTime;
+					displayedMs = (displayedFps > 0.01f) ? (1000f / displayedFps) : 0f;
+					fpsAccumTime = 0f;
+					fpsAccumFrames = 0;
+					cachedHudText = Mathf.RoundToInt(displayedFps) + " FPS  |  "
+						+ displayedMs.ToString("F1") + " ms  |  "
+						+ Screen.width + "x" + Screen.height
+						+ "  |  MSAA " + msaaLevel + "x"
+						+ (GraphicsRemaster.Enabled ? "  |  HD" : "  |  Classic");
+				}
+			}
+
 			// 窗口模式下自动记忆用户鼠标拖拽后的窗口尺寸（0.6 秒防抖持久化）
 			if (!IsFullscreen && Screen.width >= MinWindowWidth && Screen.height >= MinWindowHeight)
 			{
@@ -521,8 +667,66 @@ public static class DesktopPlatform
 				pendingSaveTimer = -1f;
 			}
 		}
+
+		private void OnGUI()
+		{
+			if (!showPerfHud || Event.current.type != EventType.Repaint)
+			{
+				return;
+			}
+			if (string.IsNullOrEmpty(cachedHudText))
+			{
+				cachedHudText = Screen.width + "x" + Screen.height + "  |  MSAA " + msaaLevel + "x";
+			}
+			if (hudBgTex == null)
+			{
+				hudBgTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+				hudBgTex.SetPixel(0, 0, Color.white);
+				hudBgTex.Apply();
+			}
+			if (hudStyle == null || hudCachedHeight != Screen.height)
+			{
+				hudCachedHeight = Screen.height;
+				hudStyle = new GUIStyle(GUI.skin.label);
+				hudStyle.alignment = TextAnchor.MiddleLeft;
+				hudStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.016f), 13, 34);
+				hudStyle.normal.textColor = new Color(0.88f, 0.96f, 0.82f, 0.96f);
+			}
+			GUI.depth = -150;
+			GUI.matrix = Matrix4x4.identity;
+			Vector2 contentSize = hudStyle.CalcSize(new GUIContent(cachedHudText));
+			float padX = Mathf.Max(10f, Screen.height * 0.012f);
+			float padY = Mathf.Max(5f, Screen.height * 0.006f);
+			float margin = Mathf.Max(10f, Screen.height * 0.012f);
+			Rect bgRect = new Rect(margin, margin, contentSize.x + padX * 2f, contentSize.y + padY * 2f);
+			GUI.color = new Color(0.03f, 0.04f, 0.07f, 0.72f);
+			GUI.DrawTexture(bgRect, hudBgTex);
+			GUI.color = Color.white;
+			GUI.Label(new Rect(bgRect.x + padX, bgRect.y + padY, contentSize.x, contentSize.y), cachedHudText, hudStyle);
+		}
 	}
 #else
+	public static void ToggleMsaa()
+	{
+	}
+
+	public static void CycleFpsCap()
+	{
+	}
+
+	public static void TogglePerfHud()
+	{
+	}
+
+	public static string GetMsaaLabel(int language)
+	{
+		return string.Empty;
+	}
+
+	public static string GetFpsCapLabel(int language)
+	{
+		return string.Empty;
+	}
 	public static void ToggleFullscreen()
 	{
 	}

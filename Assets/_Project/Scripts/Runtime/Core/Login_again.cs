@@ -18,6 +18,10 @@ public class Login_again : MonoBehaviour
 
 	private void Update()
 	{
+		if (KeyBindings.IsCapturing)
+		{
+			return;
+		}
 		if (!Input.GetKeyDown(KeyCode.Escape) && !Input.GetKeyDown(KeyCode.JoystickButton7))
 		{
 			return;

@@ -39,6 +39,7 @@ REQUIRED_ASMDEFS = [
     "Assets/Plugins/OfflineBilling/UndeadSlayer.Plugins.OfflineBilling.asmdef",
     "Assets/_Project/Scripts/Runtime/UndeadSlayer.Runtime.asmdef",
     "Assets/_Project/Scripts/Editor/UndeadSlayer.Editor.asmdef",
+    "Assets/_Project/Scripts/Tests/Editor/UndeadSlayer.Tests.Editor.asmdef",
 ]
 
 

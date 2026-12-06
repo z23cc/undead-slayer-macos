@@ -168,6 +168,21 @@
    - 为全工程 16 个纯代码初始化的静态数据表与语言表字段补齐 `[System.NonSerialized]`，彻底消除全部 Unity 6 `UAC1001`/`UAC1009` Roslyn 分析器告警；移除 3 处局内强制 `GC.Collect()` 卡顿点及死代码 `CmBillingAndroidDemo.cs`。
    - 新增 `OptimizeMacOSAssets.cs` 为 macOS Standalone 全量配置高质量 **BC7** 硬件纹理压缩与 **Vorbis / Streaming** 音频，并扩展 `tools/build_macos.sh --dmg` 支持一键生成压缩 `.dmg` 安装镜像。
 
+---
+
+## 14. 次世代高清超分、多存档位、自定义改键与 Unity 6 自动化测试体系
+1. **228 张核心美术贴图 2× 预乘 Alpha 保边超分（`tools/upscale_textures.py`）**：
+   - 自动排除全部 60 个 `GUIStyle` 9 宫格贴图（避免 `m_Border` 像素切边变形），对世界大地图（2048²）、标题与场景背景（1920×1280）、全部 3D 角色/Boss/怪物/武器贴图（512²）及剧情/Boss 立绘（1024²）执行预乘 Alpha Lanczos4 + 双边去块 + 细节保边锐化（`.textures_upscaled_2x` 防重入），并统一以高质量 BC7 重新导入。
+2. **地面程序化浮雕质感、8× MSAA / 帧率档位与 `F3` 实时性能 HUD**：
+   - `Mobile Lightmap Only.shader` 新增零额外采样的屏幕导数微浮雕算法，增强石板/城墙立体层次；`DesktopPlatform` 默认启用 Apple Silicon 8× MSAA，提供设置内 `4x/8x MSAA` 与 `60/120/不限 FPS` 切换及 `F3` 极简实时帧率/帧时间监视条。
+3. **3 槽位本地多存档、自定义键位与大地图快捷键**：
+   - 扩展 `SaveBackup` 支持 3 个独立本地槽位（`slots/slot_1~3.json`）及等级/通关/货币/时间摘要，可在标题页多存档面板自由保存、读取、清空或导入导出 JSON。
+   - 新增 `KeyBindings.cs` 支持 15 项战斗键位自由改键（含鼠标侧键、冲突自动互换与一键恢复默认），同步实时更新底部键位提示与 EX QTE 提示；大地图新增 `F`/`C`/`K`/`P`/`A` 快捷进入各养成界面及 `Enter`/`Space` 快速出击。
+4. **macOS `Info.plist` 规范、现代 `diskutil` DMG 与 Unity 6 EditMode 测试套件**：
+   - `BuildMacOS.cs` 新增后处理自动规范化 `Info.plist`（中文本地化、有效 `CFBundleVersion`、`NSHighResolutionCapable`、`GCSupportsControllerUserInteraction`，移除多余的 `NSAllowsArbitraryLoads`）；`tools/build_macos.sh` 优先使用 macOS 现代 `diskutil image create from` 打包零警告 DMG。
+   - 接入内置 `com.unity.test-framework 1.8.0`，建立标准 `Assets/_Project/Scripts/Tests/Editor/`（`UndeadSlayer.Tests.Editor.asmdef`）与 8 项核心自动化回归测试（`./tools/build_macos.sh --test`）。
+
+
 
 
 

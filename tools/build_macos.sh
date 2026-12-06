@@ -6,6 +6,7 @@ set -euo pipefail
 #   ./tools/build_macos.sh
 #   ./tools/build_macos.sh --launch
 #   ./tools/build_macos.sh --optimize-assets
+#   ./tools/build_macos.sh --test
 #   ./tools/build_macos.sh --dmg
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,17 +16,21 @@ APP_PATH="$PROJECT_ROOT/Builds/UndeadSlayer.app"
 DMG_PATH="$PROJECT_ROOT/Builds/UndeadSlayer-macOS-arm64.dmg"
 LOG_PATH="$PROJECT_ROOT/Logs/build-macos.log"
 OPT_LOG_PATH="$PROJECT_ROOT/Logs/optimize-macos-assets.log"
+TEST_LOG_PATH="$PROJECT_ROOT/Logs/editmode-tests.log"
+TEST_RESULTS_PATH="$PROJECT_ROOT/Logs/editmode-test-results.xml"
 
 DO_LAUNCH=0
 DO_OPTIMIZE=0
+DO_TEST=0
 DO_DMG=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --launch) DO_LAUNCH=1; shift ;;
     --optimize-assets) DO_OPTIMIZE=1; shift ;;
+    --test) DO_TEST=1; shift ;;
     --dmg) DO_DMG=1; shift ;;
     -h|--help)
-      sed -n '3,9p' "$0"
+      sed -n '3,10p' "$0"
       exit 0
       ;;
     *)
@@ -55,6 +60,20 @@ if [[ "$DO_OPTIMIZE" -eq 1 ]]; then
     -executeMethod OptimizeMacOSAssets.PerformOptimization \
     -logFile "$OPT_LOG_PATH"
   grep "\[OptimizeMacOSAssets\]" "$OPT_LOG_PATH" || true
+fi
+
+if [[ "$DO_TEST" -eq 1 ]]; then
+  echo "==> Running Unity 6 EditMode test suite..."
+  rm -f "$TEST_RESULTS_PATH"
+  "$UNITY_BIN" \
+    -batchmode -nographics \
+    -projectPath "$PROJECT_ROOT" \
+    -runTests -testPlatform EditMode \
+    -testResults "$TEST_RESULTS_PATH" \
+    -logFile "$TEST_LOG_PATH"
+  if [[ -f "$TEST_RESULTS_PATH" ]]; then
+    grep -oE 'total="[0-9]+" passed="[0-9]+" failed="[0-9]+"' "$TEST_RESULTS_PATH" | head -n 1 || true
+  fi
 fi
 
 echo "==> Building native macOS ARM64 (Metal) .app with Unity 6 (6000.6.12f1)..."
@@ -88,11 +107,19 @@ if [[ "$DO_DMG" -eq 1 ]]; then
   cp -R "$APP_PATH" "$STAGING_DIR/UndeadSlayer.app"
   ln -s /Applications "$STAGING_DIR/Applications"
   rm -f "$DMG_PATH"
-  hdiutil create \
-    -volname "Undead Slayer macOS" \
-    -srcfolder "$STAGING_DIR" \
-    -ov -format UDZO \
-    "$DMG_PATH" >/dev/null
+  if diskutil image create from --help >/dev/null 2>&1; then
+    diskutil image create from \
+      --format UDZO \
+      --volumeName "Undead Slayer macOS" \
+      "$STAGING_DIR" \
+      "$DMG_PATH" >/dev/null
+  else
+    hdiutil create \
+      -volname "Undead Slayer macOS" \
+      -srcfolder "$STAGING_DIR" \
+      -ov -format UDZO \
+      "$DMG_PATH" >/dev/null
+  fi
   echo "==> DMG ready: $DMG_PATH"
   du -sh "$DMG_PATH"
 fi
