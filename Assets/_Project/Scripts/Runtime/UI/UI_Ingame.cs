@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// 管理血量、体力(SP)、魂石(MP)、经验、蓄力与关卡进度等 UV 计量条，
 /// 处理无尽模式波次、限时/三击挑战难度、副将切换、战果保存与战斗教学触发。
 /// </summary>
-public class UI_Ingame : MonoBehaviour
+public class UI_Ingame : MonoBehaviour, ILoadingFinishListener
 {
 	private int chamaxhp = 100;
 

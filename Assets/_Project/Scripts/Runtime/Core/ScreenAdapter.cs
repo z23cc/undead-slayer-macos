@@ -66,6 +66,32 @@ public static class ScreenAdapter
 
 	private static bool isFullscreen3DScene;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		wideHudInitialized = false;
+		widescreenHudEnabled = true;
+		isBattleHudScene = false;
+		cachedW = -1;
+		cachedH = -1;
+		cachedSafeArea = default(Rect);
+		scale = 1f;
+		viewportX = 0f;
+		viewportYBottom = 0f;
+		viewportYTop = 0f;
+		viewportW = ReferenceWidth;
+		viewportH = ReferenceHeight;
+		guiMatrix = Matrix4x4.identity;
+		normalizedViewport = new Rect(0f, 0f, 1f, 1f);
+		widescreen3DViewport = new Rect(0f, 0f, 1f, 1f);
+		active3DAspect = ReferenceAspect;
+		runner = null;
+		blackTex = null;
+		frameGradTex = null;
+		trimTex = null;
+		isFullscreen3DScene = false;
+	}
+
 	public static float Scale
 	{
 		get

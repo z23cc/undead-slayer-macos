@@ -4,7 +4,7 @@ using UnityEngine;
 /// 友军副将（辅助武将）AI 控制器，负责随玩家移动巡逻与战场边界限制、自动索敌并周期性释放特殊武器攻击、
 /// 处理受击减伤与霸体无敌时间、更新副将 HUD 血条 UV 以及阵亡退场与复活逻辑。
 /// </summary>
-public class AI_General : MonoBehaviour
+public class AI_General : MonoBehaviour, IDamageable
 {
 	private Transform mytransform;
 

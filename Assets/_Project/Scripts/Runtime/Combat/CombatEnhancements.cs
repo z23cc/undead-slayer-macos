@@ -129,21 +129,60 @@ public static class CombatEnhancements
 
 	private const string RadarPrefKey = "desktop_tactical_radar";
 
-	private const float PerfectDodgeWindowSec = 0.36f;
-
-	private const float PerfectDodgeCooldownSec = 2.2f;
-
-	private const float PerfectDodgeBuffSec = 4.0f;
-
-	private const float AssistCounterWindowSec = 1.15f;
-
-	private const float SwiftSwapBuffSec = 5.0f;
-
-	private const float BulletTimeDurationSec = 0.46f;
-
 	private const float BulletTimeBlendSec = 0.16f;
 
 	private const float ComboTimeoutSec = 4.2f;
+
+	private static float PerfectDodgeWindowSec { get { return RemasterGameConfig.Current.perfectDodgeWindowSec; } }
+
+	private static float PerfectDodgeCooldownSec { get { return RemasterGameConfig.Current.perfectDodgeCooldownSec; } }
+
+	private static float PerfectDodgeBuffSec { get { return RemasterGameConfig.Current.perfectDodgeBuffSec; } }
+
+	private static float AssistCounterWindowSec { get { return RemasterGameConfig.Current.assistCounterWindowSec; } }
+
+	private static float SwiftSwapBuffSec { get { return RemasterGameConfig.Current.swiftSwapBuffSec; } }
+
+	private static float BulletTimeDurationSec { get { return RemasterGameConfig.Current.bulletTimeDurationSec; } }
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		runner = null;
+		radarInitialized = false;
+		showRadar = true;
+		managingTimeScale = false;
+		hitstopRemaining = 0f;
+		lastHitstopAt = -10f;
+		bulletTimeRemaining = 0f;
+		bulletTimeBlendRemaining = 0f;
+		dodgeWindowExpiresAt = -10f;
+		perfectDodgeCooldownUntil = -10f;
+		perfectDodgeBuffUntil = -10f;
+		assistCounterUntil = -10f;
+		swiftSwapBuffUntil = -10f;
+		perfectDodgeFlashAlpha = 0f;
+		comboCount = 0;
+		maxCombo = 0;
+		comboTimer = 0f;
+		comboPopScale = 1f;
+		runPerfectDodges = 0;
+		runBossBreaks = 0;
+		runWeaponSwaps = 0;
+		runAssistCounters = 0;
+		runTotalDamage = 0;
+		runEnemiesDefeated = 0;
+		activeBoss = null;
+		trackedHero = null;
+		trackedEnemies.Clear();
+		enemyAoEScratch.Clear();
+		bossTrailRatio = 1f;
+		bossBannerAlpha = 0f;
+		toastText = string.Empty;
+		toastRemaining = 0f;
+		isBattleScene = false;
+		lastRunStats = default(RunStats);
+	}
 
 	private static CombatEnhancementsRunner runner;
 
@@ -314,14 +353,14 @@ public static class CombatEnhancements
 	{
 		swiftSwapBuffUntil = Time.unscaledTime + SwiftSwapBuffSec;
 		runWeaponSwaps++;
-		ProceduralCombatAudio.PlayWeaponSwap();
+		CombatEvents.RaiseWeaponSwapped();
 	}
 
 	public static void NotifyAssistCounterTriggered()
 	{
 		assistCounterUntil = -10f;
 		runAssistCounters++;
-		ProceduralCombatAudio.PlayAssistCounter();
+		CombatEvents.RaiseAssistCounter();
 		if (activeBoss != null && activeBoss.IsAlive)
 		{
 			activeBoss.ApplyPoiseDamage(28f * RogueliteBoons.GetPoiseDamageMultiplier(IsSwiftSwapBuffActive));
@@ -338,7 +377,7 @@ public static class CombatEnhancements
 	public static void NotifyBossBroken()
 	{
 		runBossBreaks++;
-		ProceduralCombatAudio.PlayBossBreak();
+		CombatEvents.RaiseBossBroken();
 		TriggerHitstop(0.055f);
 		int lang = PlayerPrefs.GetInt("language", 1);
 		ShowToast(
@@ -632,7 +671,7 @@ public static class CombatEnhancements
 			new Color(1.0f, 0.88f, 0.34f, 1f),
 			1.35f
 		);
-		ProceduralCombatAudio.PlayPerfectDodge();
+		CombatEvents.RaisePerfectDodge();
 		RogueliteBoons.TriggerPerfectDodgeDuo(hero);
 		return true;
 	}
@@ -727,7 +766,7 @@ public static class CombatEnhancements
 		comboCount++;
 		if ((prevCombo < 20 && comboCount >= 20) || (prevCombo < 35 && comboCount >= 35) || (prevCombo < 50 && comboCount >= 50))
 		{
-			ProceduralCombatAudio.PlayComboRankUp();
+			CombatEvents.RaiseComboRankCrossed(comboCount);
 		}
 		if (comboCount > maxCombo)
 		{

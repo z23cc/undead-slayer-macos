@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 /// 战斗场景主角与出战副将的核心控制器。
 /// 负责触控移动、双击翻滚、滑屏擒拿、长按蓄力 EX 连招、6 种武器流派普通连段、副将切换、战马/飞鹰宠物状态机，以及受击、格挡与装备特效结算。
 /// </summary>
-public class Cha_Control : MonoBehaviour
+public class Cha_Control : MonoBehaviour, IDamageable, ILoadingFinishListener
 {
 	private Quaternion rotate;
 
@@ -1940,7 +1940,10 @@ public class Cha_Control : MonoBehaviour
 			}
 			else if (grabstart && !general)
 			{
-				other.gameObject.SendMessage("Grabed");
+				if (other.gameObject.TryGetComponent<IGrabbable>(out IGrabbable grabbable))
+				{
+					grabbable.Grabed();
+				}
 				grabstart = false;
 			}
 		}

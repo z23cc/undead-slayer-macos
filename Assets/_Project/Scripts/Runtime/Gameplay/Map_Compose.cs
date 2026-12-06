@@ -4,7 +4,7 @@ using UnityEngine;
 /// 骑马奔袭关卡的无限卷轴道路拼接与障碍/魂石/敌人对象池控制器。
 /// 负责双段道路循环滚动、定时随机布置魂石队列、拒马路障或侧翼拦截敌人，并在跑完目标段数后触发骑乘结束。
 /// </summary>
-public class Map_Compose : MonoBehaviour
+public class Map_Compose : MonoBehaviour, ILoadingFinishListener
 {
 	private const int MAXCOIN = 14;
 

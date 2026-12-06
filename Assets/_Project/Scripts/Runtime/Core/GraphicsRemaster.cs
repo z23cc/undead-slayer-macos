@@ -21,6 +21,14 @@ public static class GraphicsRemaster
 
 	private static GraphicsRemasterRunner runner;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		initialized = false;
+		enabled = true;
+		runner = null;
+	}
+
 	public static bool Enabled
 	{
 		get
@@ -76,7 +84,7 @@ public static class GraphicsRemaster
 			QualitySettings.shadows = ShadowQuality.All;
 			QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
 			QualitySettings.shadowCascades = 2;
-			QualitySettings.shadowDistance = 24f;
+			QualitySettings.shadowDistance = RemasterGameConfig.Current.combatShadowDistance;
 			QualitySettings.shadowProjection = ShadowProjection.StableFit;
 		}
 	}

@@ -52,8 +52,20 @@ public class Loading_horse : MonoBehaviour
 			if (async.isDone)
 			{
 				Object.Destroy(mytransform.root.gameObject);
-				Camera.main.transform.GetChild(0).gameObject.SetActive(true);
-				GameObject.FindWithTag("ui").SendMessage("LoadingFinish");
+				Camera mainCam = Camera.main;
+				if (mainCam != null && mainCam.transform.childCount > 0)
+				{
+					mainCam.transform.GetChild(0).gameObject.SetActive(true);
+				}
+				GameObject uiObj = GameObject.FindWithTag("ui");
+				if (uiObj != null)
+				{
+					ILoadingFinishListener[] listeners = uiObj.GetComponents<ILoadingFinishListener>();
+					for (int i = 0; i < listeners.Length; i++)
+					{
+						listeners[i].LoadingFinish();
+					}
+				}
 			}
 		}
 		else if (mytransform.position.z > 4.55f && !camstop)

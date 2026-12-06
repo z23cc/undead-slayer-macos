@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 箭塔与城门/主城建筑基类，负责按关卡公式初始化生命值、处理玩家攻击与攻城车撞击伤害，以及击毁特效与通关触发。
 /// </summary>
-public class Tower_base : MonoBehaviour
+public class Tower_base : MonoBehaviour, IGrabbable
 {
 	private Hp_bar_fixed script_hpbar;
 

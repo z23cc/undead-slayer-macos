@@ -42,6 +42,67 @@ public static class ProceduralCombatAudio
 
 	private static readonly float[] lastPlayedAt = new float[SfxCount];
 
+	private static bool subscribed;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		UnsubscribeFromCombatEvents();
+		sharedSource = null;
+		for (int i = 0; i < SfxCount; i++)
+		{
+			clipCache[i] = null;
+			lastPlayedAt[i] = 0f;
+		}
+	}
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+	public static void EnsureEventSubscriptions()
+	{
+		if (subscribed)
+		{
+			return;
+		}
+		subscribed = true;
+		CombatEvents.PerfectDodgeTriggered += PlayPerfectDodge;
+		CombatEvents.BossBroken += PlayBossBreak;
+		CombatEvents.WeaponSwapped += PlayWeaponSwap;
+		CombatEvents.AssistCounterTriggered += PlayAssistCounter;
+		CombatEvents.ComboRankCrossed += HandleComboRankCrossed;
+		CombatEvents.BoonDraftOpened += PlayBoonOpen;
+		CombatEvents.BoonSelected += PlayBoonSelect;
+		CombatEvents.DuoUnlocked += HandleDuoUnlocked;
+		CombatEvents.DuoTriggered += PlayDuoNova;
+	}
+
+	private static void UnsubscribeFromCombatEvents()
+	{
+		if (!subscribed)
+		{
+			return;
+		}
+		subscribed = false;
+		CombatEvents.PerfectDodgeTriggered -= PlayPerfectDodge;
+		CombatEvents.BossBroken -= PlayBossBreak;
+		CombatEvents.WeaponSwapped -= PlayWeaponSwap;
+		CombatEvents.AssistCounterTriggered -= PlayAssistCounter;
+		CombatEvents.ComboRankCrossed -= HandleComboRankCrossed;
+		CombatEvents.BoonDraftOpened -= PlayBoonOpen;
+		CombatEvents.BoonSelected -= PlayBoonSelect;
+		CombatEvents.DuoUnlocked -= HandleDuoUnlocked;
+		CombatEvents.DuoTriggered -= PlayDuoNova;
+	}
+
+	private static void HandleComboRankCrossed(int comboCount)
+	{
+		PlayComboRankUp();
+	}
+
+	private static void HandleDuoUnlocked(RogueliteBoons.DuoId duoId)
+	{
+		PlayDuoAwaken();
+	}
+
 	private static void EnsureSource()
 	{
 		if (sharedSource != null)
@@ -87,7 +148,8 @@ public static class ProceduralCombatAudio
 		{
 			return;
 		}
-		sharedSource.PlayOneShot(clip, Mathf.Clamp(volumeScale, 0.05f, 1.2f));
+		float cfgGain = RemasterGameConfig.Current.proceduralAudioMasterGain;
+		sharedSource.PlayOneShot(clip, Mathf.Clamp(volumeScale * cfgGain, 0.05f, 1.35f));
 	}
 
 	public static void PlayPerfectDodge()

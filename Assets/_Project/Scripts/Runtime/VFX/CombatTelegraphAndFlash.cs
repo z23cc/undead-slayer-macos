@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using Unity.Profiling;
 using UnityEngine;
+using UnityEngine.Pool;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -33,15 +35,22 @@ public static class CombatTelegraphAndFlash
 		public float lastUpdatedAt;
 	}
 
-	private struct PulseRingEntry
+	private sealed class PulseRingVisual
 	{
 		public GameObject obj;
 		public MeshRenderer mr;
+	}
+
+	private struct PulseRingEntry
+	{
+		public PulseRingVisual visual;
 		public float elapsed;
 		public float duration;
 		public float maxRadius;
 		public Color baseColor;
 	}
+
+	private static readonly ProfilerMarker s_UpdateMarker = new ProfilerMarker("UndeadSlayer.CombatTelegraphAndFlash.Update");
 
 	private static TelegraphFlashRunner runner;
 
@@ -53,6 +62,8 @@ public static class CombatTelegraphAndFlash
 
 	private static Material sharedTelegraphMat;
 
+	private static ObjectPool<PulseRingVisual> pulseRingPool;
+
 	private static readonly Dictionary<Transform, TelegraphVisual> activeTelegraphs = new Dictionary<Transform, TelegraphVisual>(16);
 
 	private static readonly List<FlashEntry> activeFlashes = new List<FlashEntry>(32);
@@ -62,6 +73,27 @@ public static class CombatTelegraphAndFlash
 	private static readonly List<Transform> cleanupKeys = new List<Transform>(16);
 
 	private static MaterialPropertyBlock sharedPropBlock;
+
+	public static int PooledPulseRingCount
+	{
+		get { return (pulseRingPool != null) ? pulseRingPool.CountInactive : 0; }
+	}
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		runner = null;
+		discMesh = null;
+		ringMesh = null;
+		quadMesh = null;
+		sharedTelegraphMat = null;
+		pulseRingPool = null;
+		activeTelegraphs.Clear();
+		activeFlashes.Clear();
+		activePulses.Clear();
+		cleanupKeys.Clear();
+		sharedPropBlock = null;
+	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
 	private static void AutoInitialize()
@@ -107,6 +139,56 @@ public static class CombatTelegraphAndFlash
 		if (quadMesh == null)
 		{
 			quadMesh = BuildForwardQuadMesh();
+		}
+		if (pulseRingPool == null)
+		{
+			pulseRingPool = new ObjectPool<PulseRingVisual>(
+				createFunc: CreatePooledPulseRing,
+				actionOnGet: OnGetPulseRing,
+				actionOnRelease: OnReleasePulseRing,
+				actionOnDestroy: OnDestroyPulseRing,
+				collectionCheck: false,
+				defaultCapacity: 6,
+				maxSize: 24
+			);
+		}
+	}
+
+	private static PulseRingVisual CreatePooledPulseRing()
+	{
+		GameObject go = new GameObject("__DuoPulseRing");
+		Object.DontDestroyOnLoad(go);
+		MeshFilter mf = go.AddComponent<MeshFilter>();
+		mf.sharedMesh = ringMesh;
+		MeshRenderer mr = go.AddComponent<MeshRenderer>();
+		mr.sharedMaterial = sharedTelegraphMat;
+		mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+		mr.receiveShadows = false;
+		go.SetActive(false);
+		return new PulseRingVisual { obj = go, mr = mr };
+	}
+
+	private static void OnGetPulseRing(PulseRingVisual vis)
+	{
+		if (vis != null && vis.obj != null)
+		{
+			vis.obj.SetActive(true);
+		}
+	}
+
+	private static void OnReleasePulseRing(PulseRingVisual vis)
+	{
+		if (vis != null && vis.obj != null)
+		{
+			vis.obj.SetActive(false);
+		}
+	}
+
+	private static void OnDestroyPulseRing(PulseRingVisual vis)
+	{
+		if (vis != null && vis.obj != null)
+		{
+			Object.Destroy(vis.obj);
 		}
 	}
 
@@ -236,27 +318,25 @@ public static class CombatTelegraphAndFlash
 	}
 
 	/// <summary>
-	/// 在地面生成一道向外扩散淡出的战魂冲击波光环（供双重神力「天雷切刃」「残影崩山」「聚魂秘法·极」等爆发反馈）。
+	/// 在地面生成一道向外扩散淡出的战魂冲击波光环（使用 Unity 6 原生 ObjectPool&lt;T&gt; 复用，零运行时对象销毁 GC）。
 	/// </summary>
 	public static void SpawnPulseRing(Vector3 worldCenter, float maxRadius, Color color, float duration = 0.36f)
 	{
 		EnsureRunner();
 		EnsureAssets();
-		GameObject go = new GameObject("__DuoPulseRing");
-		go.transform.position = new Vector3(worldCenter.x, 0.032f, worldCenter.z);
+		PulseRingVisual vis = pulseRingPool.Get();
+		if (vis == null || vis.obj == null)
+		{
+			vis = CreatePooledPulseRing();
+			vis.obj.SetActive(true);
+		}
+		vis.obj.transform.position = new Vector3(worldCenter.x, 0.032f, worldCenter.z);
 		float r = Mathf.Clamp(maxRadius, 0.35f, 5.5f);
-		go.transform.localScale = new Vector3(r * 0.25f, 1f, r * 0.25f);
-		MeshFilter mf = go.AddComponent<MeshFilter>();
-		mf.sharedMesh = ringMesh;
-		MeshRenderer mr = go.AddComponent<MeshRenderer>();
-		mr.sharedMaterial = sharedTelegraphMat;
-		mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-		mr.receiveShadows = false;
-		SetRendererColor(mr, color);
+		vis.obj.transform.localScale = new Vector3(r * 0.25f, 1f, r * 0.25f);
+		SetRendererColor(vis.mr, color);
 		activePulses.Add(new PulseRingEntry
 		{
-			obj = go,
-			mr = mr,
+			visual = vis,
 			elapsed = 0f,
 			duration = Mathf.Clamp(duration, 0.14f, 0.9f),
 			maxRadius = r,
@@ -268,9 +348,10 @@ public static class CombatTelegraphAndFlash
 	{
 		for (int i = 0; i < activePulses.Count; i++)
 		{
-			if (activePulses[i].obj != null)
+			PulseRingVisual v = activePulses[i].visual;
+			if (v != null && v.obj != null && pulseRingPool != null)
 			{
-				Object.Destroy(activePulses[i].obj);
+				pulseRingPool.Release(v);
 			}
 		}
 		activePulses.Clear();
@@ -439,6 +520,11 @@ public static class CombatTelegraphAndFlash
 		{
 			SceneManager.sceneLoaded -= OnSceneLoaded;
 			ClearAll();
+			if (pulseRingPool != null)
+			{
+				pulseRingPool.Clear();
+				pulseRingPool = null;
+			}
 			if (discMesh != null) Destroy(discMesh);
 			if (ringMesh != null) Destroy(ringMesh);
 			if (quadMesh != null) Destroy(quadMesh);
@@ -452,6 +538,8 @@ public static class CombatTelegraphAndFlash
 
 		private void Update()
 		{
+			using (s_UpdateMarker.Auto())
+			{
 			float dt = Time.unscaledDeltaTime;
 			for (int i = activeFlashes.Count - 1; i >= 0; i--)
 			{
@@ -477,7 +565,7 @@ public static class CombatTelegraphAndFlash
 			for (int i = activePulses.Count - 1; i >= 0; i--)
 			{
 				PulseRingEntry p = activePulses[i];
-				if (p.obj == null)
+				if (p.visual == null || p.visual.obj == null)
 				{
 					activePulses.RemoveAt(i);
 					continue;
@@ -486,17 +574,24 @@ public static class CombatTelegraphAndFlash
 				float t = Mathf.Clamp01(p.elapsed / p.duration);
 				if (t >= 1f)
 				{
-					Destroy(p.obj);
+					if (pulseRingPool != null)
+					{
+						pulseRingPool.Release(p.visual);
+					}
+					else
+					{
+						Destroy(p.visual.obj);
+					}
 					activePulses.RemoveAt(i);
 				}
 				else
 				{
 					float eased = 1f - (1f - t) * (1f - t);
 					float curR = Mathf.Lerp(p.maxRadius * 0.22f, p.maxRadius, eased);
-					p.obj.transform.localScale = new Vector3(curR, 1f, curR);
+					p.visual.obj.transform.localScale = new Vector3(curR, 1f, curR);
 					Color c = p.baseColor;
 					c.a *= (1f - t);
-					SetRendererColor(p.mr, c);
+					SetRendererColor(p.visual.mr, c);
 					activePulses[i] = p;
 				}
 			}
@@ -526,6 +621,7 @@ public static class CombatTelegraphAndFlash
 					}
 					activeTelegraphs.Remove(cleanupKeys[i]);
 				}
+			}
 			}
 		}
 	}

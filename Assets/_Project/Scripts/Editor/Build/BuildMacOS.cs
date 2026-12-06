@@ -33,10 +33,12 @@ public static class BuildMacOS
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, "com.nhncorp.skundeadgr.macos");
         PlayerSettings.bundleVersion = "3.1.7-macos";
 
-        // 原生 Apple Silicon ARM64 (1 = ARM64, 2 = Universal) + Metal 渲染
+        // 原生 Apple Silicon ARM64 (1 = ARM64) + Metal 渲染 + Unity 6 .NET Standard 2.1 + 增量 GC
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
         PlayerSettings.SetArchitecture(NamedBuildTarget.Standalone, 1);
-        PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Unity_4_8);
+        PlayerSettings.SetApiCompatibilityLevel(NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Standard);
+        PlayerSettings.gcIncremental = true;
+        PlayerSettings.bakeCollisionMeshes = true;
 
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneOSX, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneOSX, new GraphicsDeviceType[] { GraphicsDeviceType.Metal });
@@ -86,7 +88,7 @@ public static class BuildMacOS
             scenes = scenes,
             locationPathName = appPath,
             target = BuildTarget.StandaloneOSX,
-            options = BuildOptions.None
+            options = BuildOptions.StrictMode | BuildOptions.CompressWithLz4HC
         };
 
         BuildReport report = BuildPipeline.BuildPlayer(opts);
@@ -122,8 +124,11 @@ public static class BuildMacOS
         }
 
         SetPlistValue(dict, "CFBundleDevelopmentRegion", new XElement("string", "zh_CN"));
-        SetPlistValue(dict, "CFBundleVersion", new XElement("string", "31702"));
+        SetPlistValue(dict, "CFBundleVersion", new XElement("string", "31703"));
+        SetPlistValue(dict, "LSApplicationCategoryType", new XElement("string", "public.app-category.action-games"));
+        SetPlistValue(dict, "LSMinimumSystemVersion", new XElement("string", "13.0"));
         SetPlistValue(dict, "NSHighResolutionCapable", new XElement("true"));
+        SetPlistValue(dict, "NSSupportsAutomaticGraphicsSwitching", new XElement("true"));
         RemovePlistKey(dict, "GCSupportsControllerUserInteraction");
         SetPlistValue(
             dict,

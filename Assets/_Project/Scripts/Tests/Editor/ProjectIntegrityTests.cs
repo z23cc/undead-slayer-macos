@@ -549,4 +549,89 @@ public class ProjectIntegrityTests
             Assert.GreaterOrEqual(tex.height, item.minH, "Unexpected low height on " + item.file);
         }
     }
+
+    [Test]
+    public void Unity6Standards_RemasterGameConfigAssetLoadsWithValidRanges()
+    {
+        RemasterGameConfig asset = Resources.Load<RemasterGameConfig>(RemasterGameConfig.ResourcesPath);
+        Assert.IsNotNull(asset, "Expected ScriptableObject asset at Resources/" + RemasterGameConfig.ResourcesPath);
+        Assert.AreSame(asset, RemasterGameConfig.Current);
+        Assert.GreaterOrEqual(asset.defaultTargetFps, 60);
+        Assert.GreaterOrEqual(asset.defaultMsaaLevel, 4);
+        Assert.Greater(asset.inputBufferWindowSec, 0.08f);
+        Assert.Greater(asset.bossBreakDamageMultiplier, 1.1f);
+        Assert.Greater(asset.ribbonLifetimeSec, 0.08f);
+        Assert.Greater(asset.proceduralAudioMasterGain, 0.1f);
+    }
+
+    [Test]
+    public void Unity6Standards_CombatEventsDecouplesAndResetsCleanly()
+    {
+        int dodgeCount = 0;
+        int duoCount = 0;
+        System.Action onDodge = () => dodgeCount++;
+        System.Action<RogueliteBoons.DuoId> onDuo = _ => duoCount++;
+
+        CombatEvents.PerfectDodgeTriggered += onDodge;
+        CombatEvents.DuoUnlocked += onDuo;
+        try
+        {
+            CombatEvents.RaisePerfectDodge();
+            CombatEvents.RaiseDuoUnlocked(RogueliteBoons.DuoId.StormArsenal);
+            Assert.AreEqual(1, dodgeCount);
+            Assert.AreEqual(1, duoCount);
+        }
+        finally
+        {
+            CombatEvents.PerfectDodgeTriggered -= onDodge;
+            CombatEvents.DuoUnlocked -= onDuo;
+        }
+    }
+
+    [Test]
+    public void Unity6Standards_RuntimeCodebaseHasZeroSendMessageOrGamepadOrLegacyFind()
+    {
+        string runtimeDir = Path.Combine(Application.dataPath, "_Project", "Scripts", "Runtime");
+        string[] csFiles = Directory.GetFiles(runtimeDir, "*.cs", SearchOption.AllDirectories);
+        Assert.Greater(csFiles.Length, 150);
+
+        int subsystemResets = 0;
+        foreach (string path in csFiles)
+        {
+            string txt = File.ReadAllText(path);
+            string rel = path.Substring(Application.dataPath.Length);
+            Assert.IsFalse(txt.Contains("SendMessage("), "Found deprecated SendMessage reflection in " + rel);
+            Assert.IsFalse(txt.Contains("JoystickButton"), "Found removed gamepad JoystickButton in " + rel);
+            Assert.IsFalse(txt.Contains("FindObjectOfType<"), "Found obsolete FindObjectOfType in " + rel);
+            if (txt.Contains("RuntimeInitializeLoadType.SubsystemRegistration"))
+            {
+                subsystemResets++;
+            }
+        }
+        Assert.GreaterOrEqual(subsystemResets, 12, "Expected all >=12 runtime managers to implement SubsystemRegistration reset.");
+    }
+
+    [Test]
+    public void Unity6Standards_MacOSMetalAndQualitySettingsAreConfigured()
+    {
+        Assert.IsTrue(PlayerSettings.gcIncremental, "Unity 6 Incremental GC must be enabled.");
+        Assert.IsTrue(PlayerSettings.bakeCollisionMeshes, "Prebaked collision meshes should be enabled for fast macOS load.");
+        Assert.IsTrue(PlayerSettings.macRetinaSupport, "macOS Retina High-DPI support must be enabled.");
+        Assert.AreEqual(ApiCompatibilityLevel.NET_Standard, PlayerSettings.GetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Standalone));
+        Assert.IsTrue(EditorSettings.enterPlayModeOptionsEnabled, "Unity 6 Fast Enter Play Mode must be enabled.");
+        Assert.AreEqual(5, QualitySettings.GetQualityLevel(), "Default macOS quality level should be Fantastic (5).");
+    }
+
+    [Test]
+    public void Unity6Standards_ZeroReflectionInterfacesImplementedByCoreEntities()
+    {
+        Assert.IsTrue(typeof(IDamageable).IsAssignableFrom(typeof(Cha_Control)));
+        Assert.IsTrue(typeof(IDamageable).IsAssignableFrom(typeof(AI_General)));
+        Assert.IsTrue(typeof(IDamageable).IsAssignableFrom(typeof(Cart)));
+        Assert.IsTrue(typeof(IDamageable).IsAssignableFrom(typeof(Tank)));
+        Assert.IsTrue(typeof(IGrabbable).IsAssignableFrom(typeof(AI_Enemy01)));
+        Assert.IsTrue(typeof(IGrabbable).IsAssignableFrom(typeof(AI_Boss01)));
+        Assert.IsTrue(typeof(ILoadingFinishListener).IsAssignableFrom(typeof(UI_Ingame)));
+        Assert.IsTrue(typeof(ILoadingFinishListener).IsAssignableFrom(typeof(Map_Compose)));
+    }
 }

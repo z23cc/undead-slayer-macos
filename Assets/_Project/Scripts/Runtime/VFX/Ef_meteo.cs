@@ -11,16 +11,24 @@ public class Ef_meteo : MonoBehaviour
 
 	public Transform meteosplash;
 
+	private Cam_Move cachedCamMove;
+
 	private void Start()
 	{
+		Renderer mr = base.GetComponent<Renderer>();
 		if (base.transform.position.y > 4.6f)
 		{
 			thisIsOrigin = true;
-			base.GetComponent<Renderer>().enabled = false;
+			if (mr != null) mr.enabled = false;
 		}
 		else
 		{
-			base.GetComponent<Renderer>().enabled = true;
+			if (mr != null) mr.enabled = true;
+			Camera mainCam = Camera.main;
+			if (mainCam != null)
+			{
+				mainCam.TryGetComponent<Cam_Move>(out cachedCamMove);
+			}
 		}
 	}
 
@@ -36,8 +44,11 @@ public class Ef_meteo : MonoBehaviour
 			}
 			else if (!splash)
 			{
-				base.transform.localScale = new Vector3(0f, 0f, 0f);
-				GameObject.Find("MainCamera").GetComponent<Cam_Move>().Hitcam();
+				base.transform.localScale = Vector3.zero;
+				if (cachedCamMove != null)
+				{
+					cachedCamMove.Hitcam();
+				}
 				Transform splashInstance = (Transform)Object.Instantiate(meteosplash, new Vector3(base.transform.position.x, 0.05f, base.transform.position.z), Quaternion.identity);
 				Object.Destroy(splashInstance.gameObject, 0.3f);
 				splash = true;

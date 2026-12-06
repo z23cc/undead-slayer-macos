@@ -4,7 +4,7 @@ using UnityEngine;
 /// 基于 5×5 序列帧贴图（UV 网格动画）的 2D 友军群演/攻城小兵行为与状态机组件，
 /// 负责前进、遇敌触发攻击（含命中帧切换攻击层）、受击死亡及面片 UV 更新。
 /// </summary>
-public class Ani_meshUV : MonoBehaviour
+public class Ani_meshUV : MonoBehaviour, IDamageable
 {
 	private Mesh thismesh;
 

@@ -170,6 +170,29 @@ public static class RogueliteBoons
 
 	private static RogueliteBoonsRunner runner;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		initialized = false;
+		enabled = true;
+		for (int i = 0; i < BoonCount; i++)
+		{
+			stacks[i] = 0;
+		}
+		activeOrder.Clear();
+		currentChoiceCount = 0;
+		isDraftOpen = false;
+		lastThunderAt = -10f;
+		lastCrimsonSiphonAt = -10f;
+		lastSoulOverdriveAt = -10f;
+		lastStormNovaAt = -10f;
+		comboRegenTimer = 0f;
+		lastRunBoonsSummaryZh = string.Empty;
+		lastRunBoonsSummaryEn = string.Empty;
+		lastRunTotalStacks = 0;
+		runner = null;
+	}
+
 	public static bool Enabled
 	{
 		get
@@ -409,7 +432,7 @@ public static class RogueliteBoons
 		}
 		isDraftOpen = true;
 		Time.timeScale = 0f;
-		ProceduralCombatAudio.PlayBoonOpen();
+		CombatEvents.RaiseBoonDraftOpened();
 		return true;
 	}
 
@@ -468,7 +491,7 @@ public static class RogueliteBoons
 		if (unlockedDuo >= 0)
 		{
 			DuoDefinition duo = DuoCatalog[unlockedDuo];
-			ProceduralCombatAudio.PlayDuoAwaken();
+			CombatEvents.RaiseDuoUnlocked((DuoId)unlockedDuo);
 			CombatEnhancements.ShowToast(
 				((lang == 1) ? "双重神力觉醒：" : "DUO SYNERGY UNLOCKED: ") + ((lang == 1) ? (duo.nameZh + "！") : (duo.nameEn + "!")),
 				new Color(1.0f, 0.84f, 0.28f, 1f),
@@ -478,7 +501,7 @@ public static class RogueliteBoons
 		else
 		{
 			BoonDefinition def = Catalog[(int)chosen];
-			ProceduralCombatAudio.PlayBoonSelect(def.rarity);
+			CombatEvents.RaiseBoonSelected(def.rarity);
 			CombatEnhancements.ShowToast(
 				((lang == 1) ? "获得战魂赐福：" : "Boon Acquired: ") + ((lang == 1) ? def.nameZh : def.nameEn),
 				GetRarityColor(def.rarity),
@@ -627,7 +650,7 @@ public static class RogueliteBoons
 		}
 		lastStormNovaAt = now;
 		Vector3 center = hero.transform.position;
-		ProceduralCombatAudio.PlayDuoNova(DuoId.StormArsenal);
+		CombatEvents.RaiseDuoTriggered(DuoId.StormArsenal);
 		CombatTelegraphAndFlash.SpawnPulseRing(center, 0.88f, new Color(0.76f, 0.56f, 1.0f, 0.95f), 0.38f);
 		int dmg = Mathf.Max(18, Mathf.RoundToInt(baseAtk * 2.2f));
 		int hits = CombatEnhancements.DealDuoAoE(center, 0.88f, dmg, 24f);
@@ -652,7 +675,7 @@ public static class RogueliteBoons
 		}
 		if (CombatEnhancements.ShatterActiveBossPoise(0.24f))
 		{
-			ProceduralCombatAudio.PlayDuoNova(DuoId.PhantomShatter);
+			CombatEvents.RaiseDuoTriggered(DuoId.PhantomShatter);
 			int lang = PlayerPrefs.GetInt("language", 1);
 			CombatEnhancements.ShowToast(
 				(lang == 1) ? "双重神力 · 残影崩山！" : "DUO SYNERGY · PHANTOM SHATTER!",
@@ -675,7 +698,7 @@ public static class RogueliteBoons
 			return;
 		}
 		lastCrimsonSiphonAt = now;
-		ProceduralCombatAudio.PlayDuoNova(DuoId.CrimsonRampage);
+		CombatEvents.RaiseDuoTriggered(DuoId.CrimsonRampage);
 		hero.HealPercent(0.018f);
 		hero.Spcharge(7f);
 	}
@@ -698,7 +721,7 @@ public static class RogueliteBoons
 			ui.GainSoul(1.0f);
 		}
 		Vector3 center = hero.transform.position;
-		ProceduralCombatAudio.PlayDuoNova(DuoId.SoulOverdrive);
+		CombatEvents.RaiseDuoTriggered(DuoId.SoulOverdrive);
 		CombatTelegraphAndFlash.SpawnPulseRing(center, 0.76f, new Color(0.32f, 0.88f, 1.0f, 0.92f), 0.36f);
 		CombatEnhancements.DealDuoAoE(center, 0.76f, Mathf.Max(12, Mathf.RoundToInt(baseAtk * 1.35f)), 12f);
 		int lang = PlayerPrefs.GetInt("language", 1);

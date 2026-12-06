@@ -26,7 +26,22 @@ public static class VirtualGamepad
 
 	private static Cha_Control_ride_horse activeHorse;
 
-	private const float InputBufferWindowSec = 0.16f;
+	private static float InputBufferWindowSec
+	{
+		get { return RemasterGameConfig.Current.inputBufferWindowSec; }
+	}
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		initialized = false;
+		gamepadModeEnabled = true;
+		runner = null;
+		cachedUiFont = null;
+		activeHero = null;
+		activeHorse = null;
+		ResetInputs();
+	}
 
 	private static Vector2 moveVector;
 

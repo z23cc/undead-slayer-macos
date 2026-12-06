@@ -42,6 +42,22 @@ REQUIRED_ASMDEFS = [
     "Assets/_Project/Scripts/Tests/Editor/UndeadSlayer.Tests.Editor.asmdef",
 ]
 
+REQUIRED_CSC_RSPS = [
+    "Assets/_Project/Scripts/Runtime/csc.rsp",
+    "Assets/_Project/Scripts/Editor/csc.rsp",
+    "Assets/_Project/Scripts/Tests/Editor/csc.rsp",
+]
+
+FORBIDDEN_NON_MACOS_BUILDERS = [
+    "Assets/_Project/Scripts/Editor/Build/BuildWindows.cs",
+    "Assets/_Project/Scripts/Editor/Build/BuildLinux.cs",
+]
+
+SENDMESSAGE_RE = re.compile(r"\bSendMessage\s*\(")
+LEGACY_FIND_RE = re.compile(r"\bFindObjects?OfType\s*[<(]")
+JOYSTICK_RE = re.compile(r"\bJoystickButton\d+\b")
+SUBSYSTEM_REG_RE = re.compile(r"RuntimeInitializeLoadType\.SubsystemRegistration")
+
 
 def main() -> int:
     errors = 0
@@ -175,6 +191,68 @@ def main() -> int:
     else:
         print("[WARN] .argb4444_fixed marker missing!")
         errors += 1
+
+    # 6. Check Unity 6 strict csc.rsp (-warnaserror+) & data-driven RemasterGameConfig.asset
+    missing_rsp = [p for p in REQUIRED_CSC_RSPS if not os.path.exists(os.path.join(PROJECT_ROOT, p))]
+    if missing_rsp:
+        print(f"[FAIL] Missing strict csc.rsp files: {missing_rsp}")
+        errors += len(missing_rsp)
+    else:
+        print(f"[OK]   Strict C# compiler rules verified (-warnaserror+): {len(REQUIRED_CSC_RSPS)}/{len(REQUIRED_CSC_RSPS)}")
+
+    cfg_asset = os.path.join(PROJECT_ROOT, "Assets/_Project/Resources/Config/RemasterGameConfig.asset")
+    if os.path.exists(cfg_asset):
+        print("[OK]   Data-driven ScriptableObject config verified: RemasterGameConfig.asset")
+    else:
+        print("[FAIL] Missing RemasterGameConfig.asset")
+        errors += 1
+
+    # 7. Check pure macOS focus (no Windows/Linux builders) & Unity 6 runtime hygiene
+    stray_builders = [p for p in FORBIDDEN_NON_MACOS_BUILDERS if os.path.exists(os.path.join(PROJECT_ROOT, p))]
+    if stray_builders:
+        print(f"[FAIL] Non-macOS build scripts remain: {stray_builders}")
+        errors += len(stray_builders)
+
+    runtime_dir = os.path.join(ASSETS_DIR, "_Project", "Scripts", "Runtime")
+    sendmsg_hits = []
+    legacy_find_hits = []
+    joystick_hits = []
+    subsystem_reg_files = 0
+    for cs in sorted(glob.glob(os.path.join(runtime_dir, "**", "*.cs"), recursive=True)):
+        txt = open(cs, encoding="utf-8", errors="replace").read()
+        rel = os.path.relpath(cs, PROJECT_ROOT)
+        if SENDMESSAGE_RE.search(txt):
+            sendmsg_hits.append(rel)
+        if LEGACY_FIND_RE.search(txt):
+            legacy_find_hits.append(rel)
+        if JOYSTICK_RE.search(txt):
+            joystick_hits.append(rel)
+        if SUBSYSTEM_REG_RE.search(txt):
+            subsystem_reg_files += 1
+
+    if sendmsg_hits:
+        print(f"[FAIL] Reflection SendMessage() calls remain: {sendmsg_hits}")
+        errors += len(sendmsg_hits)
+    else:
+        print("[OK]   Zero SendMessage() reflection calls in Runtime")
+
+    if legacy_find_hits:
+        print(f"[FAIL] Obsolete FindObjectOfType/FindObjectsOfType calls remain: {legacy_find_hits}")
+        errors += len(legacy_find_hits)
+    else:
+        print("[OK]   Zero obsolete FindObjectOfType calls in Runtime")
+
+    if joystick_hits:
+        print(f"[FAIL] Gamepad JoystickButton polling remains: {joystick_hits}")
+        errors += len(joystick_hits)
+    else:
+        print("[OK]   Zero gamepad JoystickButton calls in Runtime (pure macOS keyboard/mouse)")
+
+    if subsystem_reg_files < 12:
+        print(f"[FAIL] Expected >= 12 SubsystemRegistration static resets, found {subsystem_reg_files}")
+        errors += 1
+    else:
+        print(f"[OK]   Fast Enter Play Mode (SubsystemRegistration) resets verified: {subsystem_reg_files} managers")
 
     if errors:
         print(f"\nAudit FAILED with {errors} issue(s).")

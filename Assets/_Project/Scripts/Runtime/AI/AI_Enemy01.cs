@@ -5,7 +5,7 @@ using UnityEngine;
 /// 常规关卡敌方小怪核心 AI 控制器，负责怪物属性初始化与等级成长、各属性攻击受击与异常状态、
 /// 抓取处决连段、追击/攻击状态机以及最后一只敌人的屏幕外方位指引。
 /// </summary>
-public class AI_Enemy01 : MonoBehaviour
+public class AI_Enemy01 : MonoBehaviour, IGrabbable
 {
 	public int enemykind;
 

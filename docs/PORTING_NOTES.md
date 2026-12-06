@@ -281,6 +281,24 @@
    - 完善 `UI_intro`（`Enter/Space` 直接进游、`Esc` 关闭弹窗）、`UI_map`（`F/C/K/P/A` 与 `Enter/Space` 选关出击）、`UI_Ingame_GUI`（`Enter/Space/Esc` 暂停即刻恢复）及 `UI_result / UI_result_ride`（`Enter/Space/Esc` 返回地图、`R` 战败速重开）。
    - `ProjectIntegrityTests.cs` 扩充至 **21 项** EditMode 自动化测试，覆盖全部 30 张立绘、全部 34 把 Blender 3D 武器与全部 16 张高清战斗 VFX 贴图。
 
+---
+
+## 22. Unity 6 (`6000.6.12f1`) 官方工程规范与 macOS Apple Silicon 架构全面升级
+1. **macOS Apple Silicon + Metal 引擎与编译强规范**：
+   - `ProjectSettings.asset` 启用 `metalUseMetalDisplayLink: 1`（macOS ProMotion 120Hz 原生帧步调）、`bakeCollisionMeshes: 1`、`gcIncremental: 1`；`QualitySettings.asset` 默认切换为 `Fantastic (5)`（8× MSAA、VeryHigh 24m 紧贴软阴影、ForcedOn 各向异性过滤、VSync 1）。
+   - 全工程移除非 macOS 的 `BuildWindows.cs` / `BuildLinux.cs`；`BuildMacOS.cs` 升级至 Unity 6 `.NET Standard 2.1` + `BuildOptions.StrictMode | BuildOptions.CompressWithLz4HC`，并补齐 Apple 规范 `Info.plist`（`LSApplicationCategoryType = public.app-category.action-games`、`LSMinimumSystemVersion = 13.0`、`NSSupportsAutomaticGraphicsSwitching = true`、`NSHighResolutionCapable = true`，彻底移除 `NSAppTransportSecurity` 与手柄元数据）。
+   - 三大程序集目录（`Runtime`、`Editor`、`Tests/Editor`）全部新增 `csc.rsp`（`-warnaserror+ -deterministic`），将任何编译告警转为硬错误，从源头杜绝告警回退。
+2. **Unity 6 现代模块化与数据驱动架构**：
+   - **ScriptableObject 配置中心（`RemasterGameConfig.cs` + `Resources/Config/RemasterGameConfig.asset`）**：统一收口 macOS 显示/阴影参数、现代动作 2.0 手感窗口、3D 动态刀光色板与程序化音频总增益，支持 Inspector 实时调参。
+   - **强类型事件总线（`CombatEvents.cs`）**：将战斗/赐福广播与 `ProceduralCombatAudio` 订阅彻底解耦，零装箱零反射。
+   - **零反射接口（`ICombatInterfaces.cs`）**：引入 `IDamageable` / `IGrabbable` / `ILoadingFinishListener` 并由全工程 11 个实体类实现，彻底消除全部遗留 `SendMessage(...)`（`3 → 0`）。
+   - **原生对象池与性能埋点**：`CombatTelegraphAndFlash` 的冲击波光环升级为 Unity 6 原生 `UnityEngine.Pool.ObjectPool<T>`；在 `CombatTelegraphAndFlash` 与 `WeaponRibbonTrail` 接入 `Unity.Profiling.ProfilerMarker`，并缓存 `Ef_meteo` / `Ef_meteospash` 热路径组件引用。
+3. **100% Fast Enter Play Mode 与 macOS 持久化加固**：
+   - 全部 12 个运行时管理器均实现 `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` 确定性静态状态重置，并在 `EditorSettings` 正式开启 `EnterPlayModeOptions.DisableDomainReload`（0 秒进游无域重载）。
+   - `SaveBackup.cs` 升级为临时文件原子替换写入（`WriteAllTextAtomic`）与安全参数化 Finder 启动；`DesktopPlatform.cs` 注册 `Application.wantsToQuit` 保障 macOS `Cmd+Q` 退出前强制 `PlayerPrefs.Save()`。
+4. **自动化门禁与回归测试升级**：
+   - `tools/audit_scripts.py` 新增 Unity 6 架构门禁（`csc.rsp`、`RemasterGameConfig.asset`、0 `SendMessage`、0 `FindObjectOfType`、0 `JoystickButton`、0 非 macOS 构建脚本、`>= 12` `SubsystemRegistration`）；`ProjectIntegrityTests.cs` 扩充至 **26 项** EditMode 单元测试。
+
 
 
 

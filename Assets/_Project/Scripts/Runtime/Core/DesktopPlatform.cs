@@ -116,14 +116,48 @@ public static class DesktopPlatform
 
 	private static DesktopPlatformRunner runner;
 
+	private static bool quitHookRegistered;
+
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		if (quitHookRegistered)
+		{
+			Application.wantsToQuit -= HandleMacOSWantsToQuit;
+			quitHookRegistered = false;
+		}
+		runner = null;
+		showKeyHints = true;
+		savedWindowWidth = 1440;
+		savedWindowHeight = 900;
+		msaaLevel = 8;
+		fpsCap = 120;
+		showPerfHud = false;
+	}
+
+	private static bool HandleMacOSWantsToQuit()
+	{
+		// macOS Cmd+Q 或窗口关闭前强制落盘 PlayerPrefs，确保存档与偏好零丢失
+		PlayerPrefs.Save();
+		return true;
+	}
+
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
 	private static void InitBeforeScene()
 	{
+		RemasterGameConfig cfg = RemasterGameConfig.Current;
+		savedWindowWidth = cfg.defaultWindowWidth;
+		savedWindowHeight = cfg.defaultWindowHeight;
 		showKeyHints = PlayerPrefs.GetInt(HintPrefKey, 1) != 0;
-		msaaLevel = (PlayerPrefs.GetInt(MsaaPrefKey, 8) >= 8) ? 8 : 4;
-		int savedFps = PlayerPrefs.GetInt(FpsCapPrefKey, 120);
+		msaaLevel = (PlayerPrefs.GetInt(MsaaPrefKey, cfg.defaultMsaaLevel) >= 8) ? 8 : 4;
+		int savedFps = PlayerPrefs.GetInt(FpsCapPrefKey, cfg.defaultTargetFps);
 		fpsCap = (savedFps == 60 || savedFps == 120 || savedFps == 0) ? savedFps : 120;
 		showPerfHud = PlayerPrefs.GetInt(PerfHudPrefKey, 0) != 0;
+		if (!quitHookRegistered)
+		{
+			Application.wantsToQuit += HandleMacOSWantsToQuit;
+			quitHookRegistered = true;
+		}
 		ApplyGraphicsQualitySettings();
 	}
 

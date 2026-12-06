@@ -14,6 +14,13 @@ public static class SinglePlayerBalance
 
 	private static bool enabled = true;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		initialized = false;
+		enabled = true;
+	}
+
 	public static bool Enabled
 	{
 		get

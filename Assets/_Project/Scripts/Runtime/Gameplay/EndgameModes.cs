@@ -25,6 +25,23 @@ public static class EndgameModes
 
 	private static bool shuraEnabled;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		initialized = false;
+		shuraEnabled = false;
+		BossRushActive = false;
+		BossRushCurrentIndex = 0;
+		BossRushElapsedSeconds = 0f;
+		BossRushVictoryPending = false;
+		BossRushNewRecordPending = false;
+		BossRushLastClearSeconds = 0f;
+		BossRushLastRewardCoin = 0;
+		BossRushLastRewardJade = 0;
+		BossRushLastRewardGems = 0;
+		BossRushWasShura = false;
+	}
+
 	public static bool BossRushActive { get; private set; }
 
 	public static int BossRushCurrentIndex { get; private set; }

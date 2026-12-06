@@ -10,7 +10,9 @@
 
 ## 核心特性
 
-- **原生 Apple Silicon + Metal 渲染 & 跨平台桌面构建**：macOS 纯 `arm64` Mach-O + Metal 零转译，内置 `8×/4× MSAA`、VSync 与 `60/120/不限 FPS` 档位；同步提供 Windows x64（D3D11/Vulkan）与 Linux/Steam Deck x64（Vulkan/OpenGL）无头构建脚本。
+- **Unity 6 (`6000.6.12f1`) + macOS Apple Silicon 原生规范架构**：
+  - 纯 `arm64` Mach-O + Metal 渲染、启用 **macOS ProMotion 120Hz `CAMetalDisplayLink`** 帧步调、`.NET Standard 2.1`、增量 GC、`BakeCollisionMeshes`、`Fantastic` 默认 8× MSAA + VeryHigh 软阴影、严格构建（`BuildOptions.StrictMode | CompressWithLz4HC`）与 Apple 规范 `Info.plist`（`LSApplicationCategoryType`、`LSMinimumSystemVersion 13.0`、`NSSupportsAutomaticGraphicsSwitching`）；
+  - 全工程严格零警告编译（`Runtime`/`Editor`/`Tests` 三程序集 `csc.rsp` 强制 `-warnaserror+ -deterministic`）、**100% Fast Enter Play Mode（全 12 个运行时管理器实现 `SubsystemRegistration` 无域重载静态重置）**、数据驱动 `ScriptableObject` 配置（`RemasterGameConfig.asset`）、解耦式 `CombatEvents` 类型化事件总线、零反射接口（`IDamageable` / `IGrabbable` / `ILoadingFinishListener`，彻底消灭 `SendMessage`）、原生 `UnityEngine.Pool.ObjectPool<T>` 对象池与 `ProfilerMarker` 性能埋点、以及 macOS 原子临时文件替换存档与 `Application.wantsToQuit` 退出安全落盘；
 - **实时高清画质重制与高水准美术迭代（支持设置/暂停菜单一键开关对比）**：
   - 升级全工程 5 大主力 3D Shader（112 个材质）：**真正逐像素切线空间法线贴图管线（屏幕空间 CotangentFrame，兼容全部旧网格零穿模）**、自动合成并绑定 **104 张金属 BC5 切线空间法线贴图**（覆盖 6 套 3D 战场地面/城墙、全部 11 位名将 Boss、主角全套铠甲、全部敌兵与武器）、明亮冷暖半球环境光、金属高光、菲涅尔轮廓边缘光与 Apple Silicon Metal 实时软阴影；
   - **Blender 5.2 精雕全武器库 3D 化（34/34 100% 覆盖）**：重铸全游戏全部 26 把主角可用武器（`wp_0~25`）+ 全部 8 把副将专属 3D 武器（`wp_general1~4, 6~8, staff`），精确对齐毫米级握柄原点与朝向，配备四大独立 PBR 漫反射+法线图集与实时投射阴影；
@@ -108,11 +110,12 @@ undead-slayer-macos/
 │   │   │   │   ├── UI/                      # 全场景 UI、HUD、背包、排行榜与弹窗
 │   │   │   │   └── VFX/                     # 特效、粒子、阴影与拖尾
 │   │   │   ├── Editor/                      # 编辑器专用程序集 (UndeadSlayer.Editor.asmdef)
-│   │   │   │   ├── Assets/OptimizeMacOSAssets.cs # macOS Metal 专属 BC7 纹理 + Vorbis/Streaming 音频优化
+│   │   │   │   ├── Assets/
+│   │   │   │   │   ├── ApplyRemasterArtAssets.cs  # 法线贴图、立绘、VFX 与 34 把 Blender 武器自动装配
+│   │   │   │   │   ├── ApplyUnity6Standards.cs    # Unity 6 Fast Enter Play Mode 与 RemasterGameConfig 生成
+│   │   │   │   │   └── OptimizeMacOSAssets.cs     # macOS Metal 专属 BC7/BC5 纹理 + Vorbis/Streaming 音频优化
 │   │   │   │   └── Build/
-│   │   │   │       ├── BuildMacOS.cs        # Unity 6 无头 macOS ARM64 (Metal) 构建与 Info.plist 规范脚本
-│   │   │   │       ├── BuildWindows.cs      # Unity 6 无头 Windows x64 (D3D11/Vulkan) 构建脚本
-│   │   │   │       └── BuildLinux.cs        # Unity 6 无头 Linux / Steam Deck x64 (Vulkan) 构建脚本
+│   │   │   │       └── BuildMacOS.cs              # Unity 6 macOS ARM64 (Metal) StrictMode + LZ4HC 构建与 Info.plist 规范脚本
 │   │   │   └── Tests/                       # Unity 6 自动化测试套件 (UndeadSlayer.Tests.Editor.asmdef)
 │   │   │       └── Editor/ProjectIntegrityTests.cs
 │   │   └── Settings/

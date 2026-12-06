@@ -1,3 +1,4 @@
+using Unity.Profiling;
 using UnityEngine;
 
 /// <summary>
@@ -11,8 +12,10 @@ using UnityEngine;
 ///    - 极限闪避反击 / 血怒无双高连击：炽金圣焰 / 猩红血气
 /// 4. 严格响应 GraphicsRemaster.Enabled（F8 一键开关高清增强做原版/高清 A/B 对比）。
 /// </summary>
+[DisallowMultipleComponent]
 public class WeaponRibbonTrail : MonoBehaviour
 {
+	private static readonly ProfilerMarker s_LateUpdateMarker = new ProfilerMarker("UndeadSlayer.WeaponRibbonTrail.LateUpdate");
 	private struct Slice
 	{
 		public Vector3 basePos;
@@ -23,8 +26,6 @@ public class WeaponRibbonTrail : MonoBehaviour
 	}
 
 	private const int MaxSlices = 22;
-
-	private const float RibbonLifetimeSec = 0.165f;
 
 	private const float MinSampleDistance = 0.008f;
 
@@ -74,6 +75,18 @@ public class WeaponRibbonTrail : MonoBehaviour
 
 	private static Texture2D sharedRibbonTexture;
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		sharedRibbonMaterial = null;
+		sharedRibbonTexture = null;
+	}
+
+	private static float RibbonLifetimeSecActual
+	{
+		get { return RemasterGameConfig.Current.ribbonLifetimeSec; }
+	}
+
 	/// <summary>配置武器刀光归属手部挂点与模型编号，并从实际 Mesh 包围盒自动校准刀锋起止点。</summary>
 	public void Configure(Transform handTransform, int meshIndex)
 	{
@@ -89,36 +102,32 @@ public class WeaponRibbonTrail : MonoBehaviour
 	/// <summary>纯计算接口：根据武器编号与战斗状态计算刀光外缘色与刀锋核心高亮色（支持单元测试校验）。</summary>
 	public static void EvaluateRibbonColors(int meshIndex, bool swiftSwapActive, bool perfectDodgeActive, bool crimsonRampageActive, out Color edgeColor, out Color coreColor)
 	{
+		RemasterGameConfig cfg = RemasterGameConfig.Current;
 		if (swiftSwapActive)
 		{
-			// 切刃绝影 / 天雷切刃：苍蓝电光刀芒
-			edgeColor = new Color(0.28f, 0.78f, 1.00f, 0.92f);
+			edgeColor = cfg.swiftSwapRibbonEdge;
 			coreColor = new Color(0.88f, 0.97f, 1.00f, 1.00f);
 			return;
 		}
 		if (perfectDodgeActive)
 		{
-			// 极限闪避反击窗口：炽金流光刀芒
-			edgeColor = new Color(1.00f, 0.78f, 0.18f, 0.94f);
+			edgeColor = cfg.perfectDodgeRibbonEdge;
 			coreColor = new Color(1.00f, 0.98f, 0.82f, 1.00f);
 			return;
 		}
 		if (crimsonRampageActive)
 		{
-			// 血怒无双高连击：猩红煞气刀芒
-			edgeColor = new Color(0.98f, 0.18f, 0.22f, 0.92f);
+			edgeColor = cfg.crimsonRampageRibbonEdge;
 			coreColor = new Color(1.00f, 0.76f, 0.56f, 1.00f);
 			return;
 		}
 		if (meshIndex >= 16)
 		{
-			// 传奇神兵（wp_16..25）：暗金赤焰刀芒
-			edgeColor = new Color(1.00f, 0.44f, 0.14f, 0.88f);
+			edgeColor = cfg.legendaryRibbonEdge;
 			coreColor = new Color(1.00f, 0.92f, 0.68f, 0.98f);
 			return;
 		}
-		// 常规与进阶百炼钢兵（wp_0..15）：月白寒银刀芒
-		edgeColor = new Color(0.56f, 0.82f, 1.00f, 0.78f);
+		edgeColor = cfg.steelRibbonEdge;
 		coreColor = new Color(0.95f, 0.98f, 1.00f, 0.95f);
 	}
 
@@ -266,6 +275,8 @@ public class WeaponRibbonTrail : MonoBehaviour
 		{
 			return;
 		}
+		using (s_LateUpdateMarker.Auto())
+		{
 		bool activeInHand = GraphicsRemaster.Enabled
 			&& ownerHand != null
 			&& base.transform.parent == ownerHand
@@ -339,15 +350,17 @@ public class WeaponRibbonTrail : MonoBehaviour
 		}
 
 		// Expire aged trail slices cleanly from tail
-		while (sliceCount > 0 && (now - slices[sliceCount - 1].birthTime) > RibbonLifetimeSec)
+		float lifeSec = RibbonLifetimeSecActual;
+		while (sliceCount > 0 && (now - slices[sliceCount - 1].birthTime) > lifeSec)
 		{
 			sliceCount--;
 		}
 
-		RebuildMesh(now);
+		RebuildMesh(now, lifeSec);
+		}
 	}
 
-	private void RebuildMesh(float now)
+	private void RebuildMesh(float now, float lifeSec)
 	{
 		if (sliceCount < 2)
 		{
@@ -363,7 +376,7 @@ public class WeaponRibbonTrail : MonoBehaviour
 		for (int i = 0; i < sliceCount; i++)
 		{
 			Slice s = slices[i];
-			float age01 = Mathf.Clamp01((now - s.birthTime) / RibbonLifetimeSec);
+			float age01 = Mathf.Clamp01((now - s.birthTime) / Mathf.Max(0.05f, lifeSec));
 			float fade = (1.0f - age01) * (1.0f - age01);
 			float u = i / denom;
 

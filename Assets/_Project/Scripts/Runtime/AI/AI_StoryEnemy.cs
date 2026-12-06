@@ -4,7 +4,7 @@ using UnityEngine;
 /// 剧情序章/教学关卡专属敌人 AI 控制器，固定追击剧情 NPC（NPC1）并轮流施展三段剧情攻击，
 /// 支持玩家受击与格挡判定，阵亡时通知 Spawn_story 推进剧情流程。
 /// </summary>
-public class AI_StoryEnemy : MonoBehaviour
+public class AI_StoryEnemy : MonoBehaviour, IGrabbable
 {
 	public int enemykind;
 

@@ -316,7 +316,7 @@ public static class SaveBackup
 				Directory.CreateDirectory(SlotsDirectory);
 			}
 			string json = CaptureCurrentSnapshotJson();
-			File.WriteAllText(GetSlotFilePath(slotIndex), json);
+			WriteAllTextAtomic(GetSlotFilePath(slotIndex), json);
 			statusMessage = (language == 1)
 				? ("已保存至存档位 " + (slotIndex + 1))
 				: ("Saved to Slot " + (slotIndex + 1));
@@ -395,8 +395,13 @@ public static class SaveBackup
 			{
 				Directory.CreateDirectory(dir);
 			}
-#if UNITY_STANDALONE_OSX
-			System.Diagnostics.Process.Start("open", "\"" + dir + "\"");
+#if UNITY_STANDALONE_OSX || UNITY_EDITOR_OSX
+			System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo("open")
+			{
+				UseShellExecute = false
+			};
+			psi.ArgumentList.Add(dir);
+			System.Diagnostics.Process.Start(psi);
 #else
 			Application.OpenURL("file://" + dir);
 #endif
@@ -424,7 +429,7 @@ public static class SaveBackup
 				return false;
 			}
 			string json = CaptureCurrentSnapshotJson();
-			File.WriteAllText(BackupFilePath, json);
+			WriteAllTextAtomic(BackupFilePath, json);
 			GUIUtility.systemCopyBuffer = json;
 
 			statusMessage = (language == 1) ? "备份成功（已复制剪贴板并保存本地）" : "Backup copied & saved locally";
@@ -435,6 +440,28 @@ public static class SaveBackup
 			Debug.LogWarning("SaveBackup.Export failed: " + ex.Message);
 			statusMessage = (language == 1) ? "备份失败" : "Backup failed";
 			return false;
+		}
+	}
+
+	/// <summary>
+	/// macOS 原子化安全写文件：先写入同目录临时文件再原子替换目标存档，杜绝崩溃或断电导致 JSON 截断损坏。
+	/// </summary>
+	private static void WriteAllTextAtomic(string targetPath, string content)
+	{
+		string dir = Path.GetDirectoryName(targetPath);
+		if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+		{
+			Directory.CreateDirectory(dir);
+		}
+		string tmpPath = targetPath + ".tmp";
+		File.WriteAllText(tmpPath, content, System.Text.Encoding.UTF8);
+		if (File.Exists(targetPath))
+		{
+			File.Replace(tmpPath, targetPath, null);
+		}
+		else
+		{
+			File.Move(tmpPath, targetPath);
 		}
 	}
 

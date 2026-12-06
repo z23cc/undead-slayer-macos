@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 攻城战车单位控制器，负责沿前方推进、受击硬直与损毁回收，以及抵达城门后持续撞击主城。
 /// </summary>
-public class Tank : MonoBehaviour
+public class Tank : MonoBehaviour, IDamageable
 {
 	private Hp_bar script_hpbar;
 

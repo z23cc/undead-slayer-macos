@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 护送关卡中的粮车/马车单位控制器，负责推进、HUD 血条与路程进度条维护、受击硬直以及通关/失败判定。
 /// </summary>
-public class Cart : MonoBehaviour
+public class Cart : MonoBehaviour, IDamageable
 {
 	private UI_Ingame script_ui;
 

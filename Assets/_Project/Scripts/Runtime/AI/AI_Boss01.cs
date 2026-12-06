@@ -5,7 +5,7 @@ using UnityEngine;
 /// Boss 通用 AI 控制器，负责读取 Boss 配置数据、驱动移动与三段攻击状态机、
 /// 处理受击/格挡/中毒/石化/分段倒地召怪、屏幕外指示箭头以及死亡结算与二阶段变身。
 /// </summary>
-public class AI_Boss01 : MonoBehaviour
+public class AI_Boss01 : MonoBehaviour, IGrabbable
 {
 	public int enemykind;
 

@@ -61,6 +61,15 @@ public static class KeyBindings
 
 	public static bool IsCapturing { get; private set; }
 
+	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+	private static void ResetStaticState()
+	{
+		currentKeys = null;
+		initialized = false;
+		version = 1;
+		IsCapturing = false;
+	}
+
 	public static int Version
 	{
 		get { return version; }

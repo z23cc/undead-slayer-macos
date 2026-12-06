@@ -34,7 +34,7 @@ public class WeaponDamage : MonoBehaviour
 	}
 
 	/// <summary>
-	/// 命中 layer 15（玩家或护送/攻城受击单位）时发送 Damaged 消息（Y 分量编码伤害值），若配置了命中销毁则立即回收。
+	/// 命中 layer 15（玩家或护送/攻城受击单位）时通过强类型 IDamageable 接口直接传递伤害与方向（零 SendMessage 反射），若配置了命中销毁则立即回收。
 	/// </summary>
 	private void OnTriggerEnter(Collider other)
 	{
@@ -42,8 +42,15 @@ public class WeaponDamage : MonoBehaviour
 		{
 			forceVector = mytransform.forward;
 			forceVector[1] = 0f;
-			// 通过 Vector3.up * damage 将整数伤害编码到向量 Y 分量传递给受击目标
-			other.transform.root.SendMessage("Damaged", mytransform.forward + Vector3.up * damage);
+			Vector3 dmgVec = mytransform.forward + Vector3.up * damage;
+			if (other.transform.root.TryGetComponent<IDamageable>(out IDamageable rootTarget))
+			{
+				rootTarget.Damaged(dmgVec);
+			}
+			else if (other.TryGetComponent<IDamageable>(out IDamageable localTarget))
+			{
+				localTarget.Damaged(dmgVec);
+			}
 			if (impactDestroy)
 			{
 				base.gameObject.SetActive(false);

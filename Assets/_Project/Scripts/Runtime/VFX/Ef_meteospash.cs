@@ -21,25 +21,43 @@ public class Ef_meteospash : MonoBehaviour
 
 	private int var;
 
+	private Renderer cachedRenderer;
+
+	private Collider cachedCollider;
+
+	private Material cachedMaterial;
+
+	private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
+
 	private void Start()
 	{
 		starttime = Time.time;
 		currenttime = Time.time;
 		lastframe = uvAnimationTileX * uvAnimationTileY;
 		base.transform.localScale = new Vector3(1.3f, 1.3f, 1.3f);
-		base.transform.parent = GameObject.Find("SkillEf").transform;
-		base.GetComponent<Collider>().isTrigger = true;
-		base.GetComponent<Renderer>().enabled = true;
+		GameObject skillEfObj = GameObject.Find("SkillEf");
+		if (skillEfObj != null)
+		{
+			base.transform.parent = skillEfObj.transform;
+		}
+		cachedCollider = base.GetComponent<Collider>();
+		cachedRenderer = base.GetComponent<Renderer>();
+		if (cachedCollider != null) cachedCollider.isTrigger = true;
+		if (cachedRenderer != null)
+		{
+			cachedRenderer.enabled = true;
+			cachedMaterial = cachedRenderer.material;
+		}
 	}
 
 	/// <summary>每帧扩张爆炸尺寸并按 22 FPS 推进 4×4 UV 序列帧，单轮回绕结束时关闭渲染与触发碰撞。</summary>
 	private void Update()
 	{
-		if (base.GetComponent<Renderer>().enabled)
+		if (cachedRenderer != null && cachedRenderer.enabled)
 		{
 			if (base.transform.localScale.x < 3.5f)
 			{
-				base.transform.localScale += new Vector3(1f, 1f, 1f) * Time.deltaTime;
+				base.transform.localScale += Vector3.one * Time.deltaTime;
 			}
 			currenttime = Time.time - starttime;
 			index = currenttime * (float)framesPerSecond;
@@ -52,13 +70,16 @@ public class Ef_meteospash : MonoBehaviour
 			// var 在播过非零帧后变为非零，当 index 再次回绕至 0 时结束单轮爆炸动画
 			if (index == 0f && var != 0)
 			{
-				base.GetComponent<Renderer>().enabled = false;
-				base.transform.localScale = new Vector3(0f, 0f, 0f);
+				cachedRenderer.enabled = false;
+				base.transform.localScale = Vector3.zero;
 				var = 0;
-				base.GetComponent<Collider>().isTrigger = false;
+				if (cachedCollider != null) cachedCollider.isTrigger = false;
 			}
-			base.GetComponent<Renderer>().material.SetTextureOffset("_MainTex", offset);
-			base.GetComponent<Renderer>().material.SetTextureScale("_MainTex", scale);
+			if (cachedMaterial != null)
+			{
+				cachedMaterial.SetTextureOffset(MainTexId, offset);
+				cachedMaterial.SetTextureScale(MainTexId, scale);
+			}
 		}
 	}
 }

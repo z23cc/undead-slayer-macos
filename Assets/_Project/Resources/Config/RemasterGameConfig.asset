@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 290757b3ddb0f4494a36e02b9391a87f, type: 3}
+  m_Name: RemasterGameConfig
+  m_EditorClassIdentifier: UndeadSlayer.Runtime::RemasterGameConfig
+  defaultWindowWidth: 1440
+  defaultWindowHeight: 900
+  defaultTargetFps: 120
+  defaultMsaaLevel: 8
+  combatShadowDistance: 24
+  inputBufferWindowSec: 0.16
+  perfectDodgeWindowSec: 0.36
+  perfectDodgeCooldownSec: 2.2
+  bulletTimeDurationSec: 0.46
+  perfectDodgeBuffSec: 4
+  swiftSwapBuffSec: 5
+  assistCounterWindowSec: 1.15
+  bossBreakDurationSec: 5
+  bossBreakDamageMultiplier: 1.5
+  ribbonLifetimeSec: 0.165
+  steelRibbonEdge: {r: 0.56, g: 0.82, b: 1, a: 0.78}
+  legendaryRibbonEdge: {r: 1, g: 0.44, b: 0.14, a: 0.88}
+  swiftSwapRibbonEdge: {r: 0.28, g: 0.78, b: 1, a: 0.92}
+  perfectDodgeRibbonEdge: {r: 1, g: 0.78, b: 0.18, a: 0.94}
+  crimsonRampageRibbonEdge: {r: 0.98, g: 0.18, b: 0.22, a: 0.92}
+  proceduralAudioMasterGain: 1
