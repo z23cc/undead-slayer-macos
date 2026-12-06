@@ -23,10 +23,11 @@ public static class KeyBindings
 		Skill5 = 11,
 		SwitchAlly = 12,
 		PetHorse = 13,
-		PetEagle = 14
+		PetEagle = 14,
+		SwapWeapon = 15
 	}
 
-	public const int ActionCount = 15;
+	public const int ActionCount = 16;
 
 	private const string PrefPrefix = "desktop_keybind_";
 
@@ -46,7 +47,8 @@ public static class KeyBindings
 		KeyCode.Alpha5,
 		KeyCode.Q,
 		KeyCode.R,
-		KeyCode.F
+		KeyCode.F,
+		KeyCode.Tab
 	};
 
 	private static readonly KeyCode[] RebindableCandidates = BuildCandidateList();
@@ -210,6 +212,7 @@ public static class KeyBindings
 			case GameAction.SwitchAlly: return zh ? "切换副将" : "Ally";
 			case GameAction.PetHorse: return zh ? "战马技" : "Horse";
 			case GameAction.PetEagle: return zh ? "飞鹰技" : "Eagle";
+			case GameAction.SwapWeapon: return zh ? "切换武器" : "Weapon";
 			default: return action.ToString();
 		}
 	}

@@ -97,6 +97,45 @@ public class Cha_Weapon : MonoBehaviour
 		}
 	}
 
+	/// <summary>战中双武器快捷键切换：立即替换手中主武器（含双持副武器）模型并直接装配到左右手挂点。</summary>
+	public void EquipInHandRuntime(int _weaponKind, int _meshKind)
+	{
+		if (current_blade != null)
+		{
+			Object.Destroy(current_blade.gameObject);
+			current_blade = null;
+		}
+		if (current_blade2 != null)
+		{
+			Object.Destroy(current_blade2.gameObject);
+			current_blade2 = null;
+		}
+		blade = Resources.Load("wp_" + _meshKind) as GameObject;
+		if (blade == null)
+		{
+			blade = Resources.Load("wp_0") as GameObject;
+		}
+		if (blade == null)
+		{
+			return;
+		}
+		current_blade = (Transform)Object.Instantiate(blade.transform, mytransform.position, mytransform.rotation);
+		current_blade.parent = mytransform;
+		if (_weaponKind == 1 && sub_hand != null)
+		{
+			current_blade2 = (Transform)Object.Instantiate(blade.transform, sub_hand.position, sub_hand.rotation);
+			current_blade2.parent = sub_hand;
+		}
+		if (dock == 1)
+		{
+			current_blade.localScale *= 0.8f;
+			if (current_blade2 != null)
+			{
+				current_blade2.localScale *= 0.8f;
+			}
+		}
+	}
+
 	/// <summary>切换为副将出战时隐藏主角主武器，并加载或显示副将专属武器（_generalkind == 1 为双持）。</summary>
 	public void GeneralWeaponOn(int _generalkind, int _weaponindex)
 	{

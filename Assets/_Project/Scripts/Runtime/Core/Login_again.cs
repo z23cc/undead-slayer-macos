@@ -76,6 +76,14 @@ public class Login_again : MonoBehaviour
 		}
 		if ((sceneName == "Intro" || sceneName == "Map") && Time.timeScale != 0f)
 		{
+			if (sceneName == "Map")
+			{
+				UI_map mapUi = Object.FindAnyObjectByType<UI_map>();
+				if (mapUi != null && mapUi.TryDismissBossRushModal())
+				{
+					return;
+				}
+			}
 			GameObject quitPrefab = Resources.Load("Quit") as GameObject;
 			if (quitPrefab != null)
 			{

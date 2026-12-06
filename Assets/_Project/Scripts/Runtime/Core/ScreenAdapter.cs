@@ -22,6 +22,14 @@ public static class ScreenAdapter
 	/// <summary>3D 宽屏视野上限（覆盖 2560×1080 / 3440×1440 / 3840×1600 等标准 21:9 显示器，防止 32:9 带鱼屏露边穿帮）。</summary>
 	public const float Max3DAspect = 2.4f;
 
+	private const string WideHudPrefKey = "desktop_wide_hud";
+
+	private static bool wideHudInitialized;
+
+	private static bool widescreenHudEnabled = true;
+
+	private static bool isBattleHudScene;
+
 	private static int cachedW = -1;
 
 	private static int cachedH = -1;
@@ -182,8 +190,88 @@ public static class ScreenAdapter
 		return viewportYBottom + viewportH * normalizedHeightRatio;
 	}
 
+	public static bool WidescreenHudEnabled
+	{
+		get
+		{
+			EnsureWideHudInitialized();
+			return widescreenHudEnabled;
+		}
+		set
+		{
+			EnsureWideHudInitialized();
+			if (widescreenHudEnabled == value)
+			{
+				return;
+			}
+			widescreenHudEnabled = value;
+			PlayerPrefs.SetInt(WideHudPrefKey, widescreenHudEnabled ? 1 : 0);
+			PlayerPrefs.Save();
+			if (runner != null)
+			{
+				runner.ForceReapplyCameras();
+			}
+		}
+	}
+
+	public static bool IsBattleHudWideActive
+	{
+		get
+		{
+			RefreshIfNeeded();
+			return WidescreenHudEnabled && isBattleHudScene && active3DAspect > ReferenceAspect + 0.01f;
+		}
+	}
+
 	/// <summary>
-	/// 将 3:2 UI 相机视口对齐到居中的安全区 3:2 视口。
+	/// 宽屏战斗 HUD 开启时，左右边缘 3D 控件相对原生 3:2 边界向外吸附的世界坐标偏移量（上限 0.55，兼顾 21:9 舒适视角）。
+	/// </summary>
+	public static float BattleHudEdgeShift
+	{
+		get
+		{
+			if (!IsBattleHudWideActive)
+			{
+				return 0f;
+			}
+			return Mathf.Clamp(active3DAspect - ReferenceAspect, 0f, 0.55f);
+		}
+	}
+
+	private static void EnsureWideHudInitialized()
+	{
+		if (wideHudInitialized)
+		{
+			return;
+		}
+		wideHudInitialized = true;
+		widescreenHudEnabled = PlayerPrefs.GetInt(WideHudPrefKey, DesktopPlatform.IsDesktop ? 1 : 0) != 0;
+	}
+
+	public static void ToggleWidescreenHud()
+	{
+		WidescreenHudEnabled = !WidescreenHudEnabled;
+	}
+
+	public static string GetWidescreenHudLabel(int language, bool compact = false)
+	{
+		if (language == 1)
+		{
+			if (compact)
+			{
+				return WidescreenHudEnabled ? "宽屏HUD:开" : "宽屏HUD:关";
+			}
+			return WidescreenHudEnabled ? "宽屏贴边 HUD：开" : "宽屏贴边 HUD：关";
+		}
+		if (compact)
+		{
+			return WidescreenHudEnabled ? "WideHUD:ON" : "WideHUD:OFF";
+		}
+		return WidescreenHudEnabled ? "Wide HUD: ON" : "Wide HUD: OFF";
+	}
+
+	/// <summary>
+	/// 将 3:2 UI 相机视口对齐到居中的安全区 3:2 视口（战斗场景开启宽屏贴边 HUD 时对齐宽屏视口）。
 	/// </summary>
 	public static void ApplyUiCamera(Camera cam)
 	{
@@ -193,7 +281,7 @@ public static class ScreenAdapter
 		}
 		RefreshIfNeeded();
 		EnsureRunner();
-		cam.rect = normalizedViewport;
+		cam.rect = (IsBattleHudWideActive && cam.GetComponent<Cam_UI>() != null) ? widescreen3DViewport : normalizedViewport;
 	}
 
 	/// <summary>
@@ -451,6 +539,13 @@ public static class ScreenAdapter
 		{
 			RefreshIfNeeded();
 			isFullscreen3DScene = IsFullscreen3DSceneName(sceneName);
+			isBattleHudScene = (sceneName == "Stage" || sceneName == "Story");
+			ApplyCamerasForCurrentMode();
+		}
+
+		public void ForceReapplyCameras()
+		{
+			RefreshIfNeeded();
 			ApplyCamerasForCurrentMode();
 		}
 
@@ -471,10 +566,12 @@ public static class ScreenAdapter
 				}
 				if (isFullscreen3DScene)
 				{
-					// 宽屏 3D/大地图场景：3D UI 覆盖相机（Cam_UI）保持居中 3:2，主战斗/过场/地图相机使用宽屏视口（最高 21:9）
-					if (c.GetComponent<Cam_UI>() != null)
+					// 宽屏 3D/大地图场景：战斗内 3D HUD 相机可按设置扩展为宽屏贴边投影，其余场景保持居中 3:2
+					Cam_UI camUi = c.GetComponent<Cam_UI>();
+					if (camUi != null)
 					{
-						c.rect = normalizedViewport;
+						c.rect = IsBattleHudWideActive ? widescreen3DViewport : normalizedViewport;
+						camUi.SyncProjection();
 					}
 					else
 					{
@@ -485,6 +582,11 @@ public static class ScreenAdapter
 				{
 					// 3:2 菜单、养成与结算场景中所有相机统一对齐居中 3:2 安全视口
 					c.rect = normalizedViewport;
+					Cam_UI camUi = c.GetComponent<Cam_UI>();
+					if (camUi != null)
+					{
+						camUi.SyncProjection();
+					}
 				}
 			}
 		}

@@ -120,6 +120,11 @@ public static class VirtualGamepad
 		return GamepadModeEnabled ? "KB/Pad: ON" : "KB/Pad: OFF";
 	}
 
+	public static Font CachedFont
+	{
+		get { return cachedUiFont; }
+	}
+
 	public static void RegisterFont(Font font)
 	{
 		if (font != null)
@@ -408,6 +413,10 @@ public static class VirtualGamepad
 					{
 						activeHero.TriggerDesktopPet(1);
 					}
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.SwapWeapon)))
+					{
+						activeHero.TriggerDesktopWeaponSwap();
+					}
 				}
 			}
 
@@ -440,6 +449,7 @@ public static class VirtualGamepad
 			string allyLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly));
 			string horseLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.PetHorse));
 			string eagleLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.PetEagle));
+			string swapLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.SwapWeapon));
 
 			// EX QTE 窗口期在底部中央弹出金色脉动「[蓄力键] 追击!」提示（高分 Retina 屏自适应缩放）
 			if (!isRideMode && activeHero != null && activeHero.IsExQteActive)
@@ -470,8 +480,8 @@ public static class VirtualGamepad
 			else
 			{
 				hintText = (lang == 1)
-					? ("移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力/追击  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + horseLabel + "/" + eagleLabel + " 战宠  |  F3 帧率  |  H 隐藏")
-					: ("Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skills  |  " + allyLabel + " Ally  |  " + horseLabel + "/" + eagleLabel + " Pet  |  F3 FPS  |  H Hide");
+					? ("移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力/追击  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武器  |  " + horseLabel + "/" + eagleLabel + " 战宠  |  H 隐藏")
+					: ("Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skills  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  " + horseLabel + "/" + eagleLabel + " Pet  |  H Hide");
 			}
 
 			float barH = Mathf.Clamp(h * 0.036f, 28f, 76f);

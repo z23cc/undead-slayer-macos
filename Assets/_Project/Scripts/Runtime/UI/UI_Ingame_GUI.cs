@@ -474,7 +474,15 @@ public class UI_Ingame_GUI : MonoBehaviour
 						rebindListening = -1;
 					}
 				}
-				if (GUI.Button(Crypto.Rect2(204f, 218f, 72f, 26f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 214f, 112f, 24f), SinglePlayerBalance.GetToggleLabel(language, true), bt_yesno))
+				{
+					SinglePlayerBalance.Toggle();
+				}
+				if (GUI.Button(Crypto.Rect2(242f, 214f, 112f, 24f), ScreenAdapter.GetWidescreenHudLabel(language, true), bt_yesno))
+				{
+					ScreenAdapter.ToggleWidescreenHud();
+				}
+				if (GUI.Button(Crypto.Rect2(204f, 244f, 72f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					option = false;
 					showKeybinds = false;

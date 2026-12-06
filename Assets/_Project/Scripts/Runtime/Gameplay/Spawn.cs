@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
@@ -177,6 +178,14 @@ public class Spawn : MonoBehaviour
 
 	private Vector3 summonpos = Vector3.zero;
 
+	private bool bossRushMode;
+
+	private int bossRushStep;
+
+	private int bossRushMaxStage;
+
+	private int bossRushHeroLv;
+
 	/// <summary>
 	/// 读取关卡、难度、玩法类型与副将配置，实例化场景地图、攻城/护送实体及副将属性与头像 UI。
 	/// </summary>
@@ -193,7 +202,22 @@ public class Spawn : MonoBehaviour
 		script_generalstat = GetComponent<General_Stat>();
 		script_iconskill = GameObject.FindWithTag("icon_skill").GetComponent<Icon_Skill>();
 		// cur_stage_kind == 11 为无尽模式；play_kind: 6=护送马车, 7=敌阵攻城, <=5=常规方形战场
-		if (stageKind == 11)
+		bossRushMode = EndgameModes.BossRushActive;
+		if (bossRushMode)
+		{
+			stageKind = 1;
+			cur_difficulty = 0;
+			infinitymode = false;
+			play_kind = 5;
+			bossRushStep = 0;
+			bossRushMaxStage = Crypto.Load_int_key(SaveKeys.MaxStageIndex);
+			bossRushHeroLv = Crypto.Load_int_key(SaveKeys.HeroLevel);
+			cur_stage_index = EndgameModes.ComputeBossRushBossLevel(0, bossRushMaxStage, bossRushHeroLv);
+			infinity_stage_index = (short)(cur_stage_index % 90);
+			finalstage = EndgameModes.BossRushTotalCount;
+			bossremain = (short)EndgameModes.BossRushTotalCount;
+		}
+		else if (stageKind == 11)
 		{
 			cur_difficulty = 0;
 			infinitymode = true;
@@ -247,7 +271,7 @@ public class Spawn : MonoBehaviour
 		}
 		else if (play_kind <= 5)
 		{
-			if (play_kind == 5)
+			if (play_kind == 5 && !bossRushMode)
 			{
 				bossremain = script_stageDB.st[cur_stage_index]._bosscount;
 			}
@@ -402,7 +426,7 @@ public class Spawn : MonoBehaviour
 	public void EnemyDead(int _destroy, Vector3 _pos, Texture _tex, Vector3 _scale, Vector3 _forcedir)
 	{
 		monnum--;
-		if (monnum <= 0 && regen == -2)
+		if (!bossRushMode && monnum <= 0 && regen == -2)
 		{
 			script_IngameUI.WaveSet(wave);
 			wave++;
@@ -492,6 +516,14 @@ public class Spawn : MonoBehaviour
 	/// </summary>
 	public void RegenStart()
 	{
+		if (bossRushMode)
+		{
+			totalEnemyNum = 0;
+			bosscount = 0;
+			regen = -1;
+			SpawnBossRushStep(bossRushStep);
+			return;
+		}
 		bosscount = script_stageDB.st[infinity_stage_index]._bosscount;
 		if (bosscount > 0)
 		{
@@ -605,6 +637,39 @@ public class Spawn : MonoBehaviour
 	}
 
 	/// <summary>
+	/// 名将连战：生成第 stepIndex 位名将并同步刷新召唤杂兵模板与界面提示。
+	/// </summary>
+	private void SpawnBossRushStep(int stepIndex)
+	{
+		bossRushStep = stepIndex;
+		EndgameModes.AdvanceBossRushIndex(stepIndex);
+		cur_stage_index = EndgameModes.ComputeBossRushBossLevel(stepIndex, bossRushMaxStage, bossRushHeroLv);
+		infinity_stage_index = (short)(cur_stage_index % 90);
+		enemyset[0] = enemy_source[script_stageDB.st[infinity_stage_index]._basemon1];
+		enemyset[1] = enemy_source[script_stageDB.st[infinity_stage_index]._basemon2];
+		enemyset[2] = enemy_source[script_stageDB.st[infinity_stage_index]._mainmon];
+
+		short bossKind = EndgameModes.BossRushSequence[stepIndex];
+		BossAppear(bossKind);
+		int lang = PlayerPrefs.GetInt("language", 1);
+		string bossName = CombatEnhancements.GetBossDisplayName(bossKind, lang);
+		CombatEnhancements.ShowToast(
+			((lang == 1) ? "名将连战 " : "Boss Rush ") + (stepIndex + 1) + "/" + EndgameModes.BossRushTotalCount + " · " + bossName,
+			new Color(1.0f, 0.78f, 0.34f, 1f),
+			2.0f
+		);
+	}
+
+	private IEnumerator BossRushNextCoroutine()
+	{
+		yield return new WaitForSeconds(2.0f);
+		if (bossRushMode && bossRushStep < EndgameModes.BossRushTotalCount)
+		{
+			SpawnBossRushStep(bossRushStep);
+		}
+	}
+
+	/// <summary>
 	/// 记录 Boss 击杀图鉴统计；非无尽模式下所有待击败 Boss 清零后触发胜利结算（波次码 100）。
 	/// </summary>
 	public void BossKill(int _enemykind)
@@ -619,6 +684,33 @@ public class Spawn : MonoBehaviour
 			bosskill[_enemykind]++;
 		}
 		PlayerPrefsX.SetIntArray("bosskill", bosskill);
+		if (bossRushMode)
+		{
+			bossRushStep++;
+			if (bossRushStep >= EndgameModes.BossRushTotalCount)
+			{
+				bool isNewRecord;
+				int rewardCoin;
+				int rewardJade;
+				int rewardGems;
+				EndgameModes.CompleteBossRush(out isNewRecord, out rewardCoin, out rewardJade, out rewardGems);
+				script_IngameUI.WaveSet(100);
+			}
+			else
+			{
+				GameObject playerObj = GameObject.FindWithTag("Player");
+				if (playerObj != null)
+				{
+					Cha_Control hero = playerObj.GetComponent<Cha_Control>();
+					if (hero != null)
+					{
+						hero.HealForBossRush(0.35f, 60f, 2f);
+					}
+				}
+				StartCoroutine(BossRushNextCoroutine());
+			}
+			return;
+		}
 		if (!infinitymode && bosscount <= 0)
 		{
 			bossremain--;

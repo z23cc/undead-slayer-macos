@@ -439,6 +439,59 @@ public class UI_map : MonoBehaviour
 
 	private short margin;
 
+	private bool showBossRushModal;
+
+	public bool TryDismissBossRushModal()
+	{
+		if (!showBossRushModal)
+		{
+			return false;
+		}
+		showBossRushModal = false;
+		iconactive = true;
+		if (script_cam != null)
+		{
+			script_cam.EnableMove();
+		}
+		return true;
+	}
+
+	private int activeGenAtk;
+
+	private int activeGenDef;
+
+	private int activeGenMaxHp;
+
+	private void DrawGeneralDelta(Rect rect, int delta)
+	{
+		if (delta == 0)
+		{
+			return;
+		}
+		Color prev = GUI.color;
+		GUI.color = (delta > 0) ? new Color(0.35f, 1.0f, 0.45f, 1f) : new Color(1.0f, 0.40f, 0.36f, 1f);
+		string txt = (delta > 0) ? ("+" + delta) : delta.ToString();
+		GUI.Label(rect, txt, "txt12_w");
+		GUI.color = prev;
+	}
+
+	private void LaunchBossRush()
+	{
+		EndgameModes.StartBossRush();
+		PlayerPrefsX.SetVector3("uiCampos", uicam.position);
+		PlayerPrefsX.SetIntArray(SaveKeys.GeneralHps, general_cur_hp);
+		TimeControl.SetDelay(1);
+		Crypto.Save_int_key("cur_stage_index", Mathf.Max(0, max_stage_index));
+		Crypto.Save_int_key("cur_stage_kind", 1);
+		Crypto.Save_int_key(SaveKeys.CurrentDifficulty, 0);
+		Crypto.Save_int_key("play_kind", 5);
+		if (sound_UI != null)
+		{
+			Object.Destroy(sound_UI.gameObject);
+		}
+		SceneManager.LoadScene("Loading");
+	}
+
 	/// <summary>
 	/// 初始化音量配置、时间控制器与相机/成就组件引用，并加载存档版本与渠道标识。
 	/// </summary>
@@ -782,11 +835,17 @@ public class UI_map : MonoBehaviour
 			{
 				script_generalstat.SetGeneral(general_seed[cur_general]);
 				cur_generalmaxhp = script_generalstat.g_maxhp;
+				activeGenAtk = script_generalstat.g_maxatk;
+				activeGenDef = script_generalstat.g_def;
+				activeGenMaxHp = script_generalstat.g_maxhp;
 			}
 		}
 		else
 		{
 			cur_generalmaxhp = g_maxhp;
+			activeGenAtk = g_maxatk;
+			activeGenDef = g_def;
+			activeGenMaxHp = g_maxhp;
 		}
 	}
 
@@ -1275,8 +1334,15 @@ public class UI_map : MonoBehaviour
 				{
 					return;
 				}
+				if (DesktopPlatform.IsDesktop && showBossRushModal && Input.GetKeyDown(KeyCode.Escape))
+				{
+					showBossRushModal = false;
+					iconactive = true;
+					script_cam.EnableMove();
+					return;
+				}
 				// PC 端世界地图快捷键盘导航：F 铁匠铺 / C 属性 / K 技能 / P 战宠 / A 图鉴，选中关卡时按 Enter/Space 直接出击
-				if (DesktopPlatform.IsDesktop && !option && !exploreMode && confirm == 0 && show_fortune_teller == 0 && zoom_total == 0 && !KeyBindings.IsCapturing)
+				if (DesktopPlatform.IsDesktop && !option && !showBossRushModal && !exploreMode && confirm == 0 && show_fortune_teller == 0 && zoom_total == 0 && !KeyBindings.IsCapturing)
 				{
 					if (stageon > 0 && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)))
 					{
@@ -1467,7 +1533,7 @@ public class UI_map : MonoBehaviour
 		{
 			return;
 		}
-		if (option || pause)
+		if (option || pause || showBossRushModal)
 		{
 			ScreenAdapter.DrawFullScreenDim(0.58f);
 		}
@@ -1475,7 +1541,7 @@ public class UI_map : MonoBehaviour
 		GUI.BeginGroup(new Rect(0f, 0f, ScreenAdapter.ReferenceWidth, ScreenAdapter.ReferenceHeight));
 		try
 		{
-		if (confirm > 0)
+		if (confirm > 0 || showBossRushModal)
 		{
 			iconactive = false;
 			GUI.enabled = false;
@@ -1641,7 +1707,31 @@ public class UI_map : MonoBehaviour
 						rebindListening = -1;
 					}
 				}
-				if (GUI.Button(Crypto.Rect2(204f, 204f, 72f, 28f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 202f, 74f, 24f), SinglePlayerBalance.GetToggleLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					SinglePlayerBalance.Toggle();
+				}
+				if (GUI.Button(Crypto.Rect2(202f, 202f, 74f, 24f), ScreenAdapter.GetWidescreenHudLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					ScreenAdapter.ToggleWidescreenHud();
+				}
+				if (GUI.Button(Crypto.Rect2(280f, 202f, 74f, 24f), EndgameModes.GetShuraLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					EndgameModes.ToggleShura();
+				}
+				if (GUI.Button(Crypto.Rect2(204f, 232f, 72f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					if (sound_UI != null)
 					{
@@ -1821,11 +1911,12 @@ public class UI_map : MonoBehaviour
 					GUI.DrawTexture(Crypto.Rect2((float)(i * 76 + 22) + dragposX, icon_posY + 4f, icon_size * 64, icon_size * 64), please_touch);
 				}
 			}
+			int lockSlotCost = SinglePlayerBalance.GetSlotExpandJadeCost();
 			for (int k = slot_general; k < 12; k++)
 			{
 				GUI.DrawTexture(Crypto.Rect2((float)(k * 76 + 18) + dragposX, icon_posY, 64f, 64f), ico_lock);
 				GUI.DrawTexture(Crypto.Rect2((float)(k * 76 + 24) + dragposX, icon_posY + 6f, 16f, 16f), icon_jade);
-				GUI.Label(Crypto.Rect2((float)(k * 76 + 44) + dragposX, icon_posY + 6f, 32f, 16f), string.Empty + 3, "txt12_w");
+				GUI.Label(Crypto.Rect2((float)(k * 76 + 44) + dragposX, icon_posY + 6f, 32f, 16f), string.Empty + lockSlotCost, "txt12_w");
 			}
 			if (pop_general > 0)
 			{
@@ -1916,6 +2007,17 @@ public class UI_map : MonoBehaviour
 						GUI.Label(Crypto.Rect2(290f, 114f, 64f, 16f), string.Empty + g_maxatk, "txt12_0");
 						GUI.Label(Crypto.Rect2(290f, 134f, 64f, 16f), string.Empty + g_def, "txt12_0");
 						GUI.Label(Crypto.Rect2(290f, 154f, 64f, 16f), string.Empty + (g_atkspd * 100f).ToString("F1"), "txt12_0");
+						if (cur_general >= 0 && sel_general != cur_general)
+						{
+							DrawGeneralDelta(Crypto.Rect2(340f, 81f, 44f, 16f), g_maxhp - activeGenMaxHp);
+							DrawGeneralDelta(Crypto.Rect2(340f, 114f, 44f, 16f), g_maxatk - activeGenAtk);
+							DrawGeneralDelta(Crypto.Rect2(340f, 134f, 44f, 16f), g_def - activeGenDef);
+						}
+						string genClass = CombatEnhancements.GetWeaponKindLabel(general_kind + 1, language);
+						string potentialStr = (language == 1)
+							? (genClass + " · 资质 " + script_generalstat.g_growth_total + "/36")
+							: (genClass + " · Pot " + script_generalstat.g_growth_total + "/36");
+						GUI.Box(Crypto.Rect2(130f, 34f, 220f, 18f), potentialStr);
 						if (g_grade >= 2)
 						{
 							GUI.Label(Crypto.Rect2(220f, 174f, 128f, 16f), script_name.txt_name[language, 1 + general_index], "txt12_b");
@@ -2135,6 +2237,17 @@ public class UI_map : MonoBehaviour
 						GUI.Label(Crypto.Rect2(290f, 114f, 64f, 16f), string.Empty + g_maxatk, "txt12_0");
 						GUI.Label(Crypto.Rect2(290f, 134f, 64f, 16f), string.Empty + g_def, "txt12_0");
 						GUI.Label(Crypto.Rect2(290f, 154f, 64f, 16f), string.Empty + (g_atkspd * 100f).ToString("F1"), "txt12_0");
+						if (cur_general >= 0 && sel_general != cur_general)
+						{
+							DrawGeneralDelta(Crypto.Rect2(340f, 81f, 44f, 16f), g_maxhp - activeGenMaxHp);
+							DrawGeneralDelta(Crypto.Rect2(340f, 114f, 44f, 16f), g_maxatk - activeGenAtk);
+							DrawGeneralDelta(Crypto.Rect2(340f, 134f, 44f, 16f), g_def - activeGenDef);
+						}
+						string genClass = CombatEnhancements.GetWeaponKindLabel(general_kind + 1, language);
+						string potentialStr = (language == 1)
+							? (genClass + " · 资质 " + script_generalstat.g_growth_total + "/36")
+							: (genClass + " · Pot " + script_generalstat.g_growth_total + "/36");
+						GUI.Box(Crypto.Rect2(130f, 34f, 220f, 18f), potentialStr);
 						if (g_maxhp - comb_maxhp > 0)
 						{
 							GUI.Box(Crypto.Rect2(346f, 79f, 46f, 20f), "(+" + (g_maxhp - comb_maxhp) + ")");
@@ -2677,6 +2790,35 @@ public class UI_map : MonoBehaviour
 				Crypto.Save_int_key("cashshopkind", 0);
 				CashshopOpen();
 			}
+			// 终局拓展快捷入口：名将连战（Boss Rush）与修罗难度一键切换（非新手教程期显示）
+			if (tutorial < 0 && !showBossRushModal && confirm == 0)
+			{
+				if (GUI.Button(Crypto.Rect2(4f, 178f, 76f, 28f), (language == 1) ? "名将连战" : "Boss Rush", bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					showBossRushModal = true;
+					stageon = 0;
+					iconactive = false;
+					script_cam.DisableMove();
+				}
+				Color prevCol = GUI.color;
+				if (EndgameModes.ShuraEnabled)
+				{
+					GUI.color = new Color(1.0f, 0.56f, 0.46f, 1f);
+				}
+				if (GUI.Button(Crypto.Rect2(4f, 210f, 76f, 26f), EndgameModes.GetShuraLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					EndgameModes.ToggleShura();
+				}
+				GUI.color = prevCol;
+			}
 			// 按 menuarray 顺序（训练、铁铺、技能、宠物、收集）绘制已开放的顶部功能菜单按钮
 			menuorder = 0;
 			for (int menuIndex = 0; menuIndex < 5; menuIndex++)
@@ -2884,13 +3026,15 @@ public class UI_map : MonoBehaviour
 				break;
 			}
 			case 2:
+			{
+				int genSlotCost = SinglePlayerBalance.GetSlotExpandJadeCost();
 				GUI.DrawTexture(Crypto.Rect2(112f, 90f, 256f, 128f), pop_blank2);
 				GUI.DrawTexture(Crypto.Rect2(160f, 98f, 160f, 18f), bg_titlename);
 				GUI.Label(Crypto.Rect2(120f, 98f, 230f, 16f), Language.intxt[language, 236] + " +1", "txt12_w");
 				GUI.Label(Crypto.Rect2(120f, 120f, 230f, 16f), Language.intxt[language, 300], "txt12_0");
 				GUI.DrawTexture(Crypto.Rect2(186f, 134f, 32f, 32f), icon_unlock);
 				GUI.DrawTexture(Crypto.Rect2(244f, 142f, 16f, 16f), icon_jade);
-				GUI.Label(Crypto.Rect2(264f, 142f, 16f, 16f), string.Empty + 3, "txt12_b");
+				GUI.Label(Crypto.Rect2(264f, 142f, 16f, 16f), string.Empty + genSlotCost, "txt12_b");
 				GUI.Label(Crypto.Rect2(112f, 162f, 256f, 16f), Language.intxt[language, 350], "txt12_b");
 				if (GUI.Button(Crypto.Rect2(170f, 180f, 64f, 32f), Language.intxt[language, 1], bt_yesno))
 				{
@@ -2898,16 +3042,16 @@ public class UI_map : MonoBehaviour
 					{
 						script_soundUI.SoundOn(0);
 					}
-					if (jade >= 3)
+					if (jade >= genSlotCost)
 					{
-						if (Crypto.Property_change(-3, true))
+						if (Crypto.Property_change(-genSlotCost, true))
 						{
 							Delay(1f);
 							confirm = 18;
-							jade -= 3;
+							jade -= genSlotCost;
 							slot_general++;
 							Crypto.Save_int_key(SaveKeys.GeneralSlotCount, slot_general);
-							PurchaseLog.LogOn(Language.intxt[language, 234] + " (" + 3 + ")\t" + Language.intxt[language, 236]);
+							PurchaseLog.LogOn(Language.intxt[language, 234] + " (" + genSlotCost + ")\t" + Language.intxt[language, 236]);
 						}
 					}
 					else
@@ -2936,6 +3080,7 @@ public class UI_map : MonoBehaviour
 					}
 				}
 				break;
+			}
 			case 3:
 				GUI.DrawTexture(Crypto.Rect2(112f, 90f, 256f, 128f), pop_blank2);
 				GUI.Label(Crypto.Rect2(120f, 130f, 230f, 16f), Language.intxt[language, 298], "txt12_0");
@@ -3167,6 +3312,53 @@ public class UI_map : MonoBehaviour
 				break;
 			}
 		}
+		// 名将连战（Boss Rush）出击确认与速通纪录面板
+		if (showBossRushModal)
+		{
+			GUI.enabled = true;
+			GUI.DrawTexture(Crypto.Rect2(96f, 68f, 288f, 186f), pop_blank2);
+			GUI.DrawTexture(Crypto.Rect2(130f, 76f, 220f, 18f), bg_titlename);
+			GUI.Label(Crypto.Rect2(110f, 76f, 260f, 16f), (language == 1) ? "名将连战 · BOSS RUSH (11 连战)" : "BOSS RUSH (11 Consecutive Bosses)", "txt12_w");
+			string desc = (language == 1)
+				? "连续讨伐魏延至董卓全部 11 位三国名将（含刘备二阶段觉醒），\n每战胜利自动回复 35% 生命与 SP，制霸奖励大量金币、曲玉与高阶石！"
+				: "Fight all 11 iconic Bosses back-to-back (including Awakened Liu Bei).\nRecover 35% HP & SP between fights. Huge Gold, Jade & Gem rewards!";
+			GUI.Label(Crypto.Rect2(110f, 102f, 260f, 44f), desc, "txt12_0");
+			int bestNormalMs = EndgameModes.GetBestTimeMs(false);
+			int bestShuraMs = EndgameModes.GetBestTimeMs(true);
+			string recLine = (language == 1)
+				? ("普通最快: " + ((bestNormalMs > 0) ? EndgameModes.FormatTime(bestNormalMs / 1000f) : "--:--.-")
+					+ "   |   修罗最快: " + ((bestShuraMs > 0) ? EndgameModes.FormatTime(bestShuraMs / 1000f) : "--:--.-"))
+				: ("Normal Best: " + ((bestNormalMs > 0) ? EndgameModes.FormatTime(bestNormalMs / 1000f) : "--:--.-")
+					+ "  |  Shura: " + ((bestShuraMs > 0) ? EndgameModes.FormatTime(bestShuraMs / 1000f) : "--:--.-"));
+			GUI.Box(Crypto.Rect2(108f, 150f, 264f, 22f), recLine);
+			if (GUI.Button(Crypto.Rect2(112f, 180f, 84f, 26f), EndgameModes.GetShuraLabel(language, true), bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(0);
+				}
+				EndgameModes.ToggleShura();
+			}
+			if (GUI.Button(Crypto.Rect2(202f, 180f, 84f, 26f), (language == 1) ? "开始连战" : "Start Rush", bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(0);
+				}
+				showBossRushModal = false;
+				LaunchBossRush();
+			}
+			if (GUI.Button(Crypto.Rect2(292f, 180f, 76f, 26f), Language.intxt[language, 3], bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(1);
+				}
+				showBossRushModal = false;
+				iconactive = true;
+				script_cam.EnableMove();
+			}
+		}
 		// 关卡出击面板（stageon）：1=主线关卡及 3 项挑战难度选择, 2=金币活动关, 3=封印之洞钥匙副本
 		if (stageon > 0)
 		{
@@ -3178,7 +3370,8 @@ public class UI_map : MonoBehaviour
 					overui = false;
 				}
 				GUI.DrawTexture(poprect, pop_stage);
-				GUI.Label(Crypto.Rect2(120f, 213f, 240f, 16f), string.Empty + (sel_stage_index + 1) + ".  " + cur_stage_name, "txt12_w");
+				string stageTitle = (sel_stage_index + 1) + ".  " + cur_stage_name + (EndgameModes.ShuraEnabled ? ((language == 1) ? " [修罗]" : " [SHURA]") : string.Empty);
+				GUI.Label(Crypto.Rect2(120f, 213f, 240f, 16f), stageTitle, "txt12_w");
 				GUI.DrawTexture(Crypto.Rect2(104f, 230f, 128f, 32f), icon_stagekind[cur_stage_kind - 1]);
 				GUI.Box(Crypto.Rect2(210f, 234f, 84f, 24f), Language.intxt[language, 64] + "  " + (sel_stage_index + 1));
 				GUI.DrawTexture(Crypto.Rect2(122 + 57 * cur_difficulty, 262f, 64f, 32f), bg_mission);

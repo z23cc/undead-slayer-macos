@@ -25,6 +25,11 @@ public class General_Stat : MonoBehaviour
 
 	public short g_grade;
 
+	public int g_growth_total;
+
+	[System.NonSerialized]
+	public int[] g_growth_factors = new int[4];
+
 	private int[] rndkey = new int[8];
 
 	private int[] rndkey_og = new int[8];
@@ -56,6 +61,12 @@ public class General_Stat : MonoBehaviour
 			rndkey[i] = rndkey_og[i];
 		}
 		g_grade = (short)rndkey_og[4];
+		g_growth_total = 0;
+		for (int g = 0; g < 4; g++)
+		{
+			g_growth_factors[g] = rndkey_og[g];
+			g_growth_total += rndkey_og[g];
+		}
 		// 逐级累加四维成长：每升 1 级轮流强化攻/防/血/攻速，每逢 4 的正整数倍步长额外追加 1 点成长
 		for (int j = 0; j < g_level - 1; j++)
 		{

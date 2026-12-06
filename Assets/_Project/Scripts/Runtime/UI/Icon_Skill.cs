@@ -296,12 +296,12 @@ public class Icon_Skill : MonoBehaviour
 			}
 			else
 			{
-				clone_fillbox[5].position = new Vector3(1.39f, 2.45f, 1.5f);
+				clone_fillbox[5].position = new Vector3(1.39f + ScreenAdapter.BattleHudEdgeShift, 2.45f, 1.5f);
 			}
 		}
 	}
 
-	/// <summary>推进宠物技能持续时间计时器，并平滑插值主角与宠物技能图标栏的显隐位移。</summary>
+	/// <summary>推进宠物技能持续时间计时器，并平滑插值主角与宠物技能图标栏的显隐位移（自适应宽屏贴边偏移）。</summary>
 	private void Update()
 	{
 		if (timereduce)
@@ -314,21 +314,24 @@ public class Icon_Skill : MonoBehaviour
 				script_cha.PetSkillFinish(currentpetskill);
 			}
 		}
+		float edgeShift = ScreenAdapter.BattleHudEdgeShift;
+		Vector3 skillBasePos = Vector3.right * edgeShift;
+		Vector3 petBasePos = Vector3.left * edgeShift;
 		if (move_icon_skill)
 		{
-			mytransform.position = Vector3.Lerp(mytransform.position, movepos, Time.deltaTime * 9f);
+			mytransform.position = Vector3.Lerp(mytransform.position, skillBasePos + movepos, Time.deltaTime * 9f);
 		}
 		else
 		{
-			mytransform.position = Vector3.Lerp(mytransform.position, Vector3.zero, Time.deltaTime * 12f);
+			mytransform.position = Vector3.Lerp(mytransform.position, skillBasePos, Time.deltaTime * 12f);
 		}
 		if (move_icon_pet)
 		{
-			icon_pet_folder.position = Vector3.Lerp(icon_pet_folder.position, -movepos, Time.deltaTime * 9f);
+			icon_pet_folder.position = Vector3.Lerp(icon_pet_folder.position, petBasePos - movepos, Time.deltaTime * 9f);
 		}
 		else
 		{
-			icon_pet_folder.position = Vector3.Lerp(icon_pet_folder.position, Vector3.zero, Time.deltaTime * 12f);
+			icon_pet_folder.position = Vector3.Lerp(icon_pet_folder.position, petBasePos, Time.deltaTime * 12f);
 		}
 	}
 }

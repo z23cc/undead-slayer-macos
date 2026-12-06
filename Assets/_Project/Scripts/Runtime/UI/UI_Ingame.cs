@@ -179,8 +179,8 @@ public class UI_Ingame : MonoBehaviour
 		// 每次击杀敌人获得的魂石充能增量，随角色等级线性提升
 		soulgain = (float)chalv * 0.003f + 0.05f;
 		play_kind = Crypto.Load_int_key("play_kind");
-		// 难度模式：0=普通，1=限时挑战，2=受击次数限制（3次失败）
-		cur_difficulty = Crypto.Load_int_key(SaveKeys.CurrentDifficulty);
+		// 难度模式：0=普通，1=限时挑战，2=受击次数限制（3次失败）；名将连战固定常规血条模式
+		cur_difficulty = EndgameModes.BossRushActive ? 0 : Crypto.Load_int_key(SaveKeys.CurrentDifficulty);
 		if (infinitymode)
 		{
 			GameObject stageNumPrefab = Resources.Load("stagenum_cave") as GameObject;
@@ -364,6 +364,21 @@ public class UI_Ingame : MonoBehaviour
 				Crypto.Property_change(getcoin, false);
 				getcoin_num.GetComponent<CaveGetCoinNum>().GetOn(getcoin);
 			}
+			int caveBonusJade;
+			int caveGemTier;
+			if (SinglePlayerBalance.TryGrantCaveWaveMilestone(_count, out caveBonusJade, out caveGemTier))
+			{
+				jade += caveBonusJade;
+				dropjade += caveBonusJade;
+				int lang = PlayerPrefs.GetInt("language", 1);
+				CombatEnhancements.ShowToast(
+					(lang == 1)
+						? ("无尽第 " + _count + " 波里程碑：+" + caveBonusJade + " 曲玉  +1 强化石(T" + (caveGemTier + 1) + ")")
+						: ("Cave Wave " + _count + " Bonus: +" + caveBonusJade + " Jade  +1 Gem T" + (caveGemTier + 1)),
+					new Color(0.50f, 0.96f, 0.64f, 1f),
+					2.2f
+				);
+			}
 			ShowTxt(0);
 		}
 		script_icon.SaveSkillUse();
@@ -383,6 +398,13 @@ public class UI_Ingame : MonoBehaviour
 		}
 		else if (_count >= finalstage)
 		{
+			if (EndgameModes.BossRushActive || EndgameModes.BossRushVictoryPending)
+			{
+				Crypto.Save_int_key("stage_clear", 1001);
+				Stagefinish();
+				ShowTxt(1);
+				return;
+			}
 			cur_stage_index = Crypto.Load_int_key("cur_stage_index");
 			rewardkind = script_spawn.rewardkind;
 			if (cur_stage_index == max_stage_index)

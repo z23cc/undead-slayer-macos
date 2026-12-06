@@ -184,23 +184,26 @@ public class AI_Enemy01 : MonoBehaviour
 	private void Start()
 	{
 		enemy = GameObject.FindWithTag("Respawn").GetComponent<DB_Monster>().enemy[enemykind];
-		maxhp += enemy._maxhp;
-		power += enemy._power;
-		haveExp += enemy._haveExp;
+		float shuraHp = EndgameModes.EnemyHpMultiplier;
+		float shuraAtk = EndgameModes.EnemyAtkMultiplier;
+		float shuraSpd = EndgameModes.EnemySpeedMultiplier;
+		maxhp = (short)Mathf.Clamp(Mathf.RoundToInt((float)(maxhp + enemy._maxhp) * shuraHp), 1, short.MaxValue);
+		power = (short)Mathf.Clamp(Mathf.RoundToInt((float)(power + enemy._power) * shuraAtk), 1, short.MaxValue);
+		haveExp += enemy._haveExp * (EndgameModes.ShuraEnabled ? 1.3f : 1f);
 		block += enemy._block;
 		sizekind = enemy._sizekind;
-		runspeed = enemy._runspeed;
-		backspeed = enemy._backspeed;
+		runspeed = enemy._runspeed * shuraSpd;
+		backspeed = enemy._backspeed * shuraSpd;
 		firerange = enemy._firerange;
 		moving_atk = enemy._moving_atk;
 		kind = enemy._kind;
 		dash = enemy._dash;
 		attach_weaponEf = enemy._attach_ef;
-		myanimation["move"].speed = enemy._speed_move;
+		myanimation["move"].speed = enemy._speed_move * shuraSpd;
 		myanimation["down"].speed = 0.24f;
 		myanimation["down_high"].speed = 0.28f;
-		myanimation["m_attack1"].speed = enemy._speed_m_attack1;
-		myanimation["m_attack1_i"].speed = enemy._speed_m_attack1_i;
+		myanimation["m_attack1"].speed = enemy._speed_m_attack1 * shuraSpd;
+		myanimation["m_attack1_i"].speed = enemy._speed_m_attack1_i * shuraSpd;
 		myanimation["idle"].speed = enemy._speed_idle - 0.05f;
 		speed_idle = myanimation["idle"].speed;
 		myanimation["down"].layer = 2;
@@ -478,6 +481,8 @@ public class AI_Enemy01 : MonoBehaviour
 				directionVector = -Vector3.forward;
 			}
 			hp -= (short)damage;
+			bool isHeavyHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 26 || hitLayer == 29);
+			CombatEnhancements.RegisterHit((int)damage, isHeavyHit, false, hp <= 0);
 			script_monEf.SetDamageNum(mytransform.position, (short)damage, attackdir);
 			script_hpbar.Damaged(maxhp, hp, mytransform, hpbar_height, -1);
 			if (Random.Range(0, 5) == 0)

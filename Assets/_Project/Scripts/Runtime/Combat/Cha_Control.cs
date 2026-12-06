@@ -488,6 +488,132 @@ public class Cha_Control : MonoBehaviour
 	}
 
 	/// <summary>
+	/// 供 PC 快捷键（默认 Tab）在战斗中循环切换背包内已拥有的武器，实时刷新武器模型、攻击流派动画、面板数值与词条。
+	/// </summary>
+	public void TriggerDesktopWeaponSwap()
+	{
+		if (!IsGamepadControllable || story_scene || general || rideon || pet_ing || grab_ing || skill_ing || change_cha)
+		{
+			return;
+		}
+		if (chamovestat < 0 || chamovestat >= 50)
+		{
+			return;
+		}
+		int[] weaponSeeds = PlayerPrefsX.GetIntArray(SaveKeys.WeaponSeeds);
+		int[] unlockedSpecials = PlayerPrefsX.GetIntArray(SaveKeys.UnlockedWeapons);
+		int[] enhanceLevels = PlayerPrefsX.GetIntArray(SaveKeys.WeaponEnhanceLevels);
+		CombatEnhancements.DecodedWeapon nextWeapon;
+		int lang = PlayerPrefs.GetInt("language", 1);
+		if (!CombatEnhancements.TryFindNextOwnedWeapon(cur_weapon, weaponSeeds, unlockedSpecials, enhanceLevels, out nextWeapon))
+		{
+			CombatEnhancements.ShowToast(
+				(lang == 1) ? "背包中仅持有 1 把武器，无法切换" : "Only 1 weapon owned in bag",
+				new Color(0.85f, 0.85f, 0.88f, 1f),
+				1.1f
+			);
+			return;
+		}
+
+		CancelAtk();
+		ResetPower();
+		cur_weapon = nextWeapon.slotIndex;
+		weapon_kind = nextWeapon.weaponKind;
+
+		int newMaxAtk = nextWeapon.maxAtk;
+		int newMinAtk = nextWeapon.minAtk;
+		float newAtkSpd = nextWeapon.atkSpd;
+		if (accessory != null && accessory.Length >= 6)
+		{
+			if (accessory[0] > 0)
+			{
+				newMaxAtk = (int)((float)newMaxAtk * 1.1f);
+				newMinAtk = (int)((float)newMinAtk * 1.1f);
+			}
+			if (accessory[5] > 0)
+			{
+				newAtkSpd += 0.02f;
+			}
+		}
+		if (selequip_special == 3)
+		{
+			newAtkSpd += 0.005f + (float)selequip_grade * 0.005f;
+		}
+
+		maxatk = newMaxAtk;
+		minatk = newMinAtk;
+		origin_maxattack = newMaxAtk;
+		origin_minattack = newMinAtk;
+		atkspd = newAtkSpd;
+		atkspd_origin = newAtkSpd;
+
+		// 重置并重新应用新武器词条
+		guard_break = 0;
+		skillboost = 1f;
+		int cappedGrade = (nextWeapon.slotIndex >= 6) ? nextWeapon.grade : Mathf.Min(nextWeapon.grade, 3);
+		int gradeAndSpecial = cappedGrade * 10 + nextWeapon.specialKind;
+		if (gradeAndSpecial >= 20)
+		{
+			special_kind = gradeAndSpecial % 10;
+			special_kind_origin = special_kind;
+			special_amount = gradeAndSpecial / 10;
+		}
+		else
+		{
+			special_kind = -1;
+			special_kind_origin = -1;
+			special_amount = 0;
+		}
+		Weapon_Special();
+		script_skill.SetBaseDamage((float)maxatk * skillboost);
+		script_weapon.EquipInHandRuntime(weapon_kind, nextWeapon.meshKind);
+		ChangeCharacter(weapon_kind);
+		myanimation.CrossFade("idle");
+
+		// 同步持久化当前装备武器，确保战后铁匠铺与存档一致
+		Crypto.Save_int_key(SaveKeys.EquippedWeaponSlotIndex, cur_weapon);
+		Crypto.Save_int_key(SaveKeys.EquippedWeaponKindAndMesh, nextWeapon.meshKind + weapon_kind * 100);
+		Crypto.Save_int_key(SaveKeys.EquippedWeaponMaxAtk, nextWeapon.maxAtk);
+		Crypto.Save_int_key(SaveKeys.EquippedWeaponMinAtk, nextWeapon.minAtk);
+		Crypto.Save_int_key(SaveKeys.EquippedWeaponAtkSpeedX100, (int)(nextWeapon.atkSpd * 100f));
+		Crypto.Save_int_key(SaveKeys.EquippedWeaponGradeAndSpecial, gradeAndSpecial);
+
+		myaudio.PlayOneShot(snd_skillstart);
+		string wpName = (lang == 1) ? nextWeapon.nameZh : nextWeapon.nameEn;
+		string kindLabel = CombatEnhancements.GetWeaponKindLabel(weapon_kind, lang);
+		string enhStr = (nextWeapon.enhanceBonus > 0) ? (" +" + nextWeapon.enhanceBonus) : string.Empty;
+		CombatEnhancements.ShowToast(
+			((lang == 1) ? "切换武器：" : "Swapped: ") + wpName + enhStr + " (" + kindLabel + ")",
+			new Color(0.55f, 0.92f, 1.0f, 1f),
+			1.4f
+		);
+	}
+
+	/// <summary>名将连战波次间为主角恢复生命、SP 与少量魂石。</summary>
+	public void HealForBossRush(float hpRatio, float spBonus, float soulBonus)
+	{
+		if (!life)
+		{
+			return;
+		}
+		int healAmount = Mathf.Max(1, Mathf.RoundToInt(cha_maxhp * hpRatio));
+		cha_hp = Mathf.Min(cha_maxhp, cha_hp + healAmount);
+		if (!general)
+		{
+			hp = cha_hp;
+			if (script_ui != null)
+			{
+				script_ui.StatUpdate_hp(hp, maxhp);
+			}
+		}
+		Spcharge(spBonus);
+		if (script_ui != null && soulBonus > 0f)
+		{
+			script_ui.GainSoul(soulBonus);
+		}
+	}
+
+	/// <summary>
 	/// 供多点触控虚拟手柄透传检测 3D HUD 图标点击（技能槽、副将切换、副将技、宠物技、暂停键）。
 	/// 命中任意 HUD 图标即返回 true，避免在图标下方误触浮动摇杆。
 	/// </summary>
@@ -548,6 +674,7 @@ public class Cha_Control : MonoBehaviour
 			myanimation.Stop();
 			myanimation.Play("dodge");
 			chamovestat = 53;
+			CombatEnhancements.NotifyDodgeStarted();
 			myrigidbody.AddForce(directionVector * 220f);
 			mycollider.enabled = false;
 			pressdelay = 1f;
@@ -2201,6 +2328,7 @@ public class Cha_Control : MonoBehaviour
 	/// <summary>发动擒拿技：消耗 50 点 SP，按敌人类型（kind 0~6）播放对应的三段式擒拿与处决动画并拉近镜头。</summary>
 	public void Grab(int kind, Vector3 monpos)
 	{
+		CombatEnhancements.TriggerHitstop(0.036f);
 		float delay = 0f;
 		grab_ing = true;
 		script_cam.LookTarget(bip01, 0, 0f);
@@ -2310,6 +2438,12 @@ public class Cha_Control : MonoBehaviour
 	/// <summary>受击结算：_damageVector.y 承载原始伤害，XZ 为击退方向；依次判定无敌、自动闪避、扣血/极限计数与抗击倒。</summary>
 	public void Damaged(Vector3 _damageVector)
 	{
+		// 极限闪避判定：敌方攻击命中翻滚无敌帧内时触发子弹时间与资源回复
+		if (chamovestat == 53 && myanimation != null && myanimation.IsPlaying("dodge") && !story_scene)
+		{
+			CombatEnhancements.TryTriggerPerfectDodge(this, script_ui);
+			return;
+		}
 		// 无敌或处于翻滚/技能/骑乘等受保护状态（chamovestat > 50）时免疫伤害
 		if (isinvincibility || chamovestat > 50)
 		{
@@ -2334,6 +2468,7 @@ public class Cha_Control : MonoBehaviour
 		}
 		else
 		{
+			CombatEnhancements.OnHeroDamaged();
 			chamovestat = -1;
 			screen_effect.gameObject.SetActive(true);
 			// cur_difficulty == 2 为极限受击次数模式（3 击即败），交由 UI 计数而不扣常规血量
@@ -2804,6 +2939,7 @@ public class Cha_Control : MonoBehaviour
 					myanimation.Stop();
 					myanimation.Play("dodge");
 					chamovestat = 53;
+					CombatEnhancements.NotifyDodgeStarted();
 					myrigidbody.AddForce(directionVector * 220f);
 					mycollider.enabled = false;
 					pressdelay = 1f;

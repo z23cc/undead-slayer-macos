@@ -480,20 +480,32 @@ public class UI_intro : MonoBehaviour
 						rebindListening = -1;
 					}
 				}
+				if (GUI.Button(Crypto.Rect2(124f, 202f, 74f, 24f), SinglePlayerBalance.GetToggleLabel(language, true), bt_yesno))
+				{
+					SinglePlayerBalance.Toggle();
+				}
+				if (GUI.Button(Crypto.Rect2(202f, 202f, 74f, 24f), ScreenAdapter.GetWidescreenHudLabel(language, true), bt_yesno))
+				{
+					ScreenAdapter.ToggleWidescreenHud();
+				}
+				if (GUI.Button(Crypto.Rect2(280f, 202f, 74f, 24f), EndgameModes.GetShuraLabel(language, true), bt_yesno))
+				{
+					EndgameModes.ToggleShura();
+				}
 				if (!string.IsNullOrEmpty(backupStatus))
 				{
 					GUI.Box(Crypto.Rect2(112f, 10f, 256f, 22f), backupStatus);
 				}
-				if (GUI.Button(Crypto.Rect2(124f, 204f, 96f, 28f), (language == 1) ? "多存档位" : "Save Slots", bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 232f, 96f, 26f), (language == 1) ? "多存档位" : "Save Slots", bt_yesno))
 				{
 					RefreshSlotSummaries();
 					showSaveSlots = true;
 				}
-				if (GUI.Button(Crypto.Rect2(224f, 204f, 62f, 28f), (language == 1) ? "目录" : "Folder", bt_yesno))
+				if (GUI.Button(Crypto.Rect2(224f, 232f, 62f, 26f), (language == 1) ? "目录" : "Folder", bt_yesno))
 				{
 					SaveBackup.OpenBackupFolder(out backupStatus, language);
 				}
-				if (GUI.Button(Crypto.Rect2(290f, 204f, 64f, 28f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(290f, 232f, 64f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					option = false;
 					showSaveSlots = false;

@@ -157,6 +157,36 @@ public class AI_Boss01 : MonoBehaviour
 
 	private bossmonster enemy;
 
+	public int CurrentHp
+	{
+		get { return hp; }
+	}
+
+	public int MaxHp
+	{
+		get { return maxhp; }
+	}
+
+	public int EnemyKind
+	{
+		get { return enemykind; }
+	}
+
+	public bool IsAlive
+	{
+		get { return life && hp > 0; }
+	}
+
+	public bool IsPhaseTwo
+	{
+		get { return enemykind == 0; }
+	}
+
+	private void OnDestroy()
+	{
+		CombatEnhancements.UnregisterBoss(this);
+	}
+
 	/// <summary>
 	/// 缓存常用组件引用（Transform、Animation、AudioSource）。
 	/// </summary>
@@ -179,14 +209,17 @@ public class AI_Boss01 : MonoBehaviour
 		script_spawn = respawnObject.GetComponent<Spawn>();
 		enemy = respawnObject.GetComponent<DB_Boss>().boss[enemykind];
 		mycollider = base.GetComponent<Collider>();
-		maxhp = (short)((float)enemy._maxhp * plusmaxhp);
-		power[0] = (short)((float)enemy._power1 * pluspower);
-		power[1] = (short)((float)enemy._power2 * pluspower);
-		power[2] = (short)((float)enemy._power3 * pluspower);
-		haveExp += enemy._haveExp;
+		float shuraHp = EndgameModes.BossHpMultiplier;
+		float shuraAtk = EndgameModes.BossAtkMultiplier;
+		float shuraSpd = EndgameModes.BossSpeedMultiplier;
+		maxhp = (short)Mathf.Clamp(Mathf.RoundToInt((float)enemy._maxhp * plusmaxhp * shuraHp), 1, short.MaxValue);
+		power[0] = (short)Mathf.Clamp(Mathf.RoundToInt((float)enemy._power1 * pluspower * shuraAtk), 1, short.MaxValue);
+		power[1] = (short)Mathf.Clamp(Mathf.RoundToInt((float)enemy._power2 * pluspower * shuraAtk), 1, short.MaxValue);
+		power[2] = (short)Mathf.Clamp(Mathf.RoundToInt((float)enemy._power3 * pluspower * shuraAtk), 1, short.MaxValue);
+		haveExp += enemy._haveExp * (EndgameModes.ShuraEnabled ? 1.4f : 1f);
 		block += enemy._block;
-		runspeed = enemy._runspeed;
-		turnspeed = enemy._turnspeed;
+		runspeed = enemy._runspeed * shuraSpd;
+		turnspeed = enemy._turnspeed * shuraSpd;
 		firerange1 = enemy._firerange1;
 		firerange2 = enemy._firerange2;
 		firerange3 = enemy._firerange3;
@@ -202,14 +235,14 @@ public class AI_Boss01 : MonoBehaviour
 		collideroff[0] = enemy._collideroff1;
 		collideroff[1] = enemy._collideroff2;
 		collideroff[2] = enemy._collideroff3;
-		myanimation["b_move"].speed = enemy._speed_move;
+		myanimation["b_move"].speed = enemy._speed_move * shuraSpd;
 		myanimation["b_down"].speed = enemy._speed_down;
-		myanimation["b_attack1"].speed = enemy._speed_b_attack1;
-		myanimation["b_attack1_i"].speed = enemy._speed_b_attack1_i;
-		myanimation["b_attack2"].speed = enemy._speed_b_attack2;
-		myanimation["b_attack2_i"].speed = enemy._speed_b_attack2_i;
-		myanimation["b_attack3"].speed = enemy._speed_b_attack3;
-		myanimation["b_attack3_i"].speed = enemy._speed_b_attack3_i;
+		myanimation["b_attack1"].speed = enemy._speed_b_attack1 * shuraSpd;
+		myanimation["b_attack1_i"].speed = enemy._speed_b_attack1_i * shuraSpd;
+		myanimation["b_attack2"].speed = enemy._speed_b_attack2 * shuraSpd;
+		myanimation["b_attack2_i"].speed = enemy._speed_b_attack2_i * shuraSpd;
+		myanimation["b_attack3"].speed = enemy._speed_b_attack3 * shuraSpd;
+		myanimation["b_attack3_i"].speed = enemy._speed_b_attack3_i * shuraSpd;
 		myanimation["b_idle"].speed = enemy._speed_idle;
 		myanimation["b_down"].layer = 2;
 		myanimation["b_move"].layer = 1;
@@ -255,6 +288,7 @@ public class AI_Boss01 : MonoBehaviour
 			InvokeRepeating("SetDir", 0.1f, 0.5f);
 		}
 		target = cha1;
+		CombatEnhancements.RegisterBoss(this);
 	}
 
 	/// <summary>
@@ -423,6 +457,8 @@ public class AI_Boss01 : MonoBehaviour
 			staggerSegmentIndex--;
 		}
 		hp -= (short)damage;
+		bool isHeavyBossHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 26 || hp < staggerHpStep * staggerSegmentIndex);
+		CombatEnhancements.RegisterHit((int)damage, isHeavyBossHit, true, hp <= 0);
 		script_monEf.SetDamageNum(mytransform.position, (short)damage, attackdir);
 		script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
 		if (hp <= 0 && life)
@@ -510,6 +546,7 @@ public class AI_Boss01 : MonoBehaviour
 	/// </summary>
 	public void Dead(int _kind)
 	{
+		CombatEnhancements.UnregisterBoss(this);
 		monmovestat = -4;
 		life = false;
 		script_hpbar.FreeSelect();

@@ -880,15 +880,23 @@ public class UI_archive : MonoBehaviour
 						{
 							if (gift_archive[archiveIndex])
 							{
-								if (script_archive.aci[archiveIndex]._reward_kind == 1)
+								int grantCoin;
+								int grantJade;
+								SinglePlayerBalance.ComputeAchievementRewards(
+									script_archive.aci[archiveIndex]._reward_kind,
+									script_archive.aci[archiveIndex]._reward_amount,
+									out grantCoin,
+									out grantJade
+								);
+								if (grantCoin > 0)
 								{
-									coin += script_archive.aci[archiveIndex]._reward_amount;
-									Crypto.Property_change(script_archive.aci[archiveIndex]._reward_amount, false);
+									coin += grantCoin;
+									Crypto.Property_change(grantCoin, false);
 								}
-								else if (script_archive.aci[archiveIndex]._reward_kind == 2)
+								if (grantJade > 0)
 								{
-									jade += script_archive.aci[archiveIndex]._reward_amount;
-									Crypto.Property_change(script_archive.aci[archiveIndex]._reward_amount, true);
+									jade += grantJade;
+									Crypto.Property_change(grantJade, true);
 								}
 								complete_archive[archiveIndex] = 1;
 								PlayerPrefsX.SetIntArray("archive", complete_archive);

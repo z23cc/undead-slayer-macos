@@ -111,6 +111,16 @@ public class UI_result : MonoBehaviour
 
 	private int cur_difficulty;
 
+	private int previousRawGrade;
+
+	private int mergedGradeCode;
+
+	private int newlyEarnedStars;
+
+	private bool isBossRushResult;
+
+	private string milestoneSummaryText = string.Empty;
+
 	/// <summary>
 	/// 解码本场通关结果与三星任务标记，与历史通关评定合并写回存档，并按关卡类型清理不适用的宠物展示对象。
 	/// </summary>
@@ -131,7 +141,13 @@ public class UI_result : MonoBehaviour
 		cur_stage_kind = Crypto.Load_int_key("cur_stage_kind");
 		max_stage_index = Crypto.Load_int_key(SaveKeys.MaxStageIndex);
 		int previousGradeCode = 0;
-		if (cur_stage_kind > 5)
+		isBossRushResult = EndgameModes.BossRushActive || EndgameModes.BossRushVictoryPending;
+		if (isBossRushResult)
+		{
+			Object.Destroy(GameObject.Find("pet_horse_UI"));
+			Object.Destroy(GameObject.Find("pet_eagle_UI"));
+		}
+		else if (cur_stage_kind > 5)
 		{
 			// 特殊关卡类型（>5）不展示宠物，也不计入普通关卡三星评定
 			Object.Destroy(GameObject.Find("pet_horse_UI"));
@@ -145,13 +161,22 @@ public class UI_result : MonoBehaviour
 				Object.Destroy(GameObject.Find("pet_eagle_UI"));
 			}
 			previousGradeCode = stageClearGrades[cur_stage_index];
+			previousRawGrade = previousGradeCode;
 			for (int j = 0; j < 3; j++)
 			{
 				mission_archive_already[j] = (short)(previousGradeCode % 10);
 				previousGradeCode /= 10;
 			}
 			// 将历史评定与本次评定按个/十/百位合并（111 表示三星完美通关）
-			int mergedGradeCode = 0;
+			mergedGradeCode = 0;
+			newlyEarnedStars = 0;
+			for (int s = 0; s < 3; s++)
+			{
+				if (mission_archive_current[s] > 0 && mission_archive_already[s] == 0)
+				{
+					newlyEarnedStars++;
+				}
+			}
 			if (mission_archive_already[2] + mission_archive_current[2] > 0)
 			{
 				mergedGradeCode += 100;
@@ -219,6 +244,10 @@ public class UI_result : MonoBehaviour
 		}
 		if (isclear == 0)
 		{
+			if (isBossRushResult)
+			{
+				EndgameModes.CancelBossRush();
+			}
 			// 战败结算：播放失败音乐并检查 6 项训练是否已全部达到 10 级满级
 			getcoin = 0;
 			getexp = 0;
@@ -236,7 +265,38 @@ public class UI_result : MonoBehaviour
 			}
 			return;
 		}
-		// 胜利结算：按难度倍率（普通 1.0x / 困难 1.1x / 地狱 1.5x）计算过关金币与经验
+		// 名将连战胜利专属结算
+		if (isBossRushResult && EndgameModes.BossRushVictoryPending)
+		{
+			getcoin = EndgameModes.BossRushLastRewardCoin;
+			getexp = EndgameModes.BossRushWasShura ? 1200 : 800;
+			int rushJade = EndgameModes.BossRushLastRewardJade;
+			int rushGems = EndgameModes.BossRushLastRewardGems;
+			if (rushJade > 0)
+			{
+				Crypto.Property_change(rushJade, true);
+				dropjade += rushJade;
+			}
+			if (rushGems > 0)
+			{
+				SinglePlayerBalance.GrantUpgradeGems(4, rushGems);
+				b_getgem = true;
+			}
+			string timeStr = EndgameModes.FormatTime(EndgameModes.BossRushLastClearSeconds);
+			string recTag = EndgameModes.BossRushNewRecordPending ? ((language == 1) ? " [新纪录!]" : " [NEW BEST!]") : string.Empty;
+			milestoneSummaryText = (language == 1)
+				? ("名将连战制霸  " + timeStr + recTag + "  +" + rushJade + "曲玉 +" + rushGems + "高阶石")
+				: ("Boss Rush Clear " + timeStr + recTag + "  +" + rushJade + "J +" + rushGems + "Gem");
+			EndgameModes.ConsumeBossRushResult();
+			base.GetComponent<AudioSource>().clip = bgm_victory;
+			base.GetComponent<AudioSource>().Play();
+			return;
+		}
+		if (isBossRushResult)
+		{
+			EndgameModes.ConsumeBossRushResult();
+		}
+		// 胜利结算：按难度倍率（普通 1.0x / 困难 1.1x / 地狱 1.5x）叠加修罗倍率计算过关金币与经验
 		float difficultyCoinMultiplier = 1f;
 		switch (cur_difficulty)
 		{
@@ -250,8 +310,51 @@ public class UI_result : MonoBehaviour
 			difficultyCoinMultiplier = 1.5f;
 			break;
 		}
-		getcoin = (int)((float)(cur_stage_index * 2 + 100) * difficultyCoinMultiplier);
+		getcoin = (int)((float)(cur_stage_index * 2 + 100) * difficultyCoinMultiplier * EndgameModes.RewardCoinMultiplier);
 		getexp = (cur_stage_index + 5) * 20;
+		if (cur_stage_kind <= 5)
+		{
+			int playKind = Crypto.Load_int_key("play_kind");
+			int bonusJade;
+			int bonusGemTier;
+			int bonusGemCount;
+			SinglePlayerBalance.ComputeStageClearMilestones(
+				cur_stage_index,
+				playKind,
+				previousRawGrade,
+				mergedGradeCode,
+				newlyEarnedStars,
+				EndgameModes.ShuraEnabled,
+				out bonusJade,
+				out bonusGemTier,
+				out bonusGemCount
+			);
+			if (bonusJade > 0)
+			{
+				Crypto.Property_change(bonusJade, true);
+				dropjade += bonusJade;
+			}
+			if (bonusGemCount > 0)
+			{
+				SinglePlayerBalance.GrantUpgradeGems(bonusGemTier, bonusGemCount);
+				b_getgem = true;
+			}
+			if (bonusJade > 0 || bonusGemCount > 0)
+			{
+				if (language == 1)
+				{
+					milestoneSummaryText = (EndgameModes.ShuraEnabled ? "修罗/单机奖励：" : "单机里程碑奖励：")
+						+ ((bonusJade > 0) ? ("+" + bonusJade + "曲玉 ") : string.Empty)
+						+ ((bonusGemCount > 0) ? ("+" + bonusGemCount + "强化石(T" + (bonusGemTier + 1) + ")") : string.Empty);
+				}
+				else
+				{
+					milestoneSummaryText = (EndgameModes.ShuraEnabled ? "Shura/SP Bonus: " : "Milestone Bonus: ")
+						+ ((bonusJade > 0) ? ("+" + bonusJade + " Jade ") : string.Empty)
+						+ ((bonusGemCount > 0) ? ("+" + bonusGemCount + " Gem T" + (bonusGemTier + 1)) : string.Empty);
+				}
+			}
+		}
 		base.GetComponent<AudioSource>().clip = bgm_victory;
 		base.GetComponent<AudioSource>().Play();
 		if (max_stage_index != cur_stage_index)
@@ -456,9 +559,17 @@ public class UI_result : MonoBehaviour
 	{
 		GUI.matrix = ScreenAdapter.GuiMatrix;
 		GUI.skin = basicSkin;
-		if (cur_stage_kind <= 5)
+		if (isBossRushResult)
+		{
+			GUI.Box(Crypto.Rect2(360f, 4f, 112f, 20f), (language == 1) ? "名将连战" : "Boss Rush");
+		}
+		else if (cur_stage_kind <= 5)
 		{
 			GUI.Box(Crypto.Rect2(380f, 4f, 80f, 20f), Language.intxt[language, 64] + " " + (cur_stage_index + 1));
+		}
+		if (!string.IsNullOrEmpty(milestoneSummaryText))
+		{
+			GUI.Box(Crypto.Rect2(10f, 294f, 304f, 22f), milestoneSummaryText);
 		}
 		if (b_openshop)
 		{
@@ -526,6 +637,10 @@ public class UI_result : MonoBehaviour
 			GUI.DrawTexture(Crypto.Rect2(324f, 250f, 64f, 64f), img_bts[1]);
 			if (GUI.Button(Crypto.Rect2(324f, 250f, 64f, 64f), Language.intxt[language, 201], bt_empty))
 			{
+				if (isBossRushResult)
+				{
+					EndgameModes.StartBossRush();
+				}
 				SceneManager.LoadScene("Stage");
 			}
 		}

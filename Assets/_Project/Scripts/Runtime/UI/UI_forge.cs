@@ -273,6 +273,58 @@ public class UI_forge : MonoBehaviour
 
 	private short margin;
 
+	private int equipped_maxatk;
+
+	private float equipped_spd;
+
+	private int equipped_armor_def;
+
+	/// <summary>
+	/// 缓存当前穿戴武器与防具的数值，用于铁匠铺浏览其他装备时显示绿/红属性差值对比。
+	/// </summary>
+	private void RefreshEquippedComparisonCache()
+	{
+		if (cur_weapon >= 0 && cur_weapon < weapon_seed.Length && weapon_seed[cur_weapon] > 0)
+		{
+			CombatEnhancements.DecodedWeapon eq;
+			if (CombatEnhancements.TryDecodeWeaponSeed(cur_weapon, weapon_seed[cur_weapon], weapon_plusup[cur_weapon], out eq))
+			{
+				equipped_maxatk = eq.maxAtk;
+				equipped_spd = eq.atkSpd;
+			}
+		}
+		if (cur_equip >= 0 && cur_equip < costume_seed.Length && costume_seed[cur_equip] > 0)
+		{
+			equipped_armor_def = costume_seed[cur_equip] / 10000;
+		}
+	}
+
+	private static void DrawStatDeltaBadge(Rect rect, int delta)
+	{
+		if (delta == 0)
+		{
+			return;
+		}
+		Color prev = GUI.color;
+		GUI.color = (delta > 0) ? new Color(0.35f, 1.0f, 0.45f, 1f) : new Color(1.0f, 0.40f, 0.36f, 1f);
+		string txt = (delta > 0) ? ("+" + delta) : delta.ToString();
+		GUI.Label(rect, txt, "txt12_w");
+		GUI.color = prev;
+	}
+
+	private static void DrawFloatDeltaBadge(Rect rect, float delta)
+	{
+		if (Mathf.Abs(delta) < 0.05f)
+		{
+			return;
+		}
+		Color prev = GUI.color;
+		GUI.color = (delta > 0f) ? new Color(0.35f, 1.0f, 0.45f, 1f) : new Color(1.0f, 0.40f, 0.36f, 1f);
+		string txt = (delta > 0f) ? ("+" + delta.ToString("F1")) : delta.ToString("F1");
+		GUI.Label(rect, txt, "txt12_w");
+		GUI.color = prev;
+	}
+
 	/// <summary>
 	/// 初始化主角模型、武器/防具背包存档、已开启槽位数及各子脚本引用。
 	/// </summary>
@@ -324,6 +376,7 @@ public class UI_forge : MonoBehaviour
 		selectweapon = (cur_weapon = Crypto.Load_int_key(SaveKeys.EquippedWeaponSlotIndex));
 		SetUpWeapon(weapon_seed[selectweapon]);
 		SetUpArmor(costume_seed[cur_equip]);
+		RefreshEquippedComparisonCache();
 		oldweapon_meshkind = selweapon_meshkind;
 		oldweapon_kind = selweapon_kind;
 		script_weapon.SetWeapon(selweapon_meshkind, selweapon_kind);
@@ -524,6 +577,7 @@ public class UI_forge : MonoBehaviour
 					hitcount = 0;
 					f_delay = 0f;
 					Delay(1f);
+					plusfactor = SinglePlayerBalance.ClampForgePlusFactor(plusfactor);
 					weapon_plusup[selectweapon] += plusfactor;
 					// 武器种子十万位表示已强化次数，本次强化完成加 1（+100000）
 					weapon_seed[selectweapon] += 100000;
@@ -534,6 +588,7 @@ public class UI_forge : MonoBehaviour
 					{
 						Crypto.Save_int_key(SaveKeys.EquippedWeaponMaxAtk, selweapon_maxatk);
 						Crypto.Save_int_key(SaveKeys.EquippedWeaponMinAtk, selweapon_minatk);
+						RefreshEquippedComparisonCache();
 					}
 				}
 			}
@@ -563,7 +618,7 @@ public class UI_forge : MonoBehaviour
 	public void Impact()
 	{
 		base.GetComponent<AudioSource>().Play();
-		targetgaugeX = (float)Random.Range(6, 32) + hitgaugeX;
+		targetgaugeX = (float)SinglePlayerBalance.RollForgeHammerProgress() + hitgaugeX;
 		targetgaugeX = Mathf.Min(targetgaugeX, 208f);
 	}
 
@@ -1001,6 +1056,11 @@ public class UI_forge : MonoBehaviour
 						}
 						GUI.Label(Crypto.Rect2(300f, 120f, 128f, 16f), Language.intxt[language, 141] + "   " + selweapon_minatk + " - " + selweapon_maxatk, "txt12_0");
 						GUI.Label(Crypto.Rect2(306f, 140f, 128f, 16f), Language.intxt[language, 153] + "   " + (selweapon_spd * 100f).ToString("F1"), "txt12_0");
+						if (selectweapon != cur_weapon)
+						{
+							DrawStatDeltaBadge(Crypto.Rect2(430f, 120f, 48f, 16f), selweapon_maxatk - equipped_maxatk);
+							DrawFloatDeltaBadge(Crypto.Rect2(430f, 140f, 48f, 16f), (selweapon_spd - equipped_spd) * 100f);
+						}
 						GUI.Label(Crypto.Rect2(306f, 160f, 128f, 16f), script_name.txt_cos[language, 120], "txt12_b");
 						GUI.Label(Crypto.Rect2(306f, 180f, 128f, 16f), script_name.txt_cos[language, selweapon_special_txt], "txt12_b");
 						if (unlock_weapon[selectweapon - 6] == 0)
@@ -1052,6 +1112,7 @@ public class UI_forge : MonoBehaviour
 							cur_weapon = selectweapon;
 							oldweapon_meshkind = selweapon_meshkind;
 							oldweapon_kind = selweapon_kind;
+							RefreshEquippedComparisonCache();
 						}
 					}
 					else
@@ -1062,6 +1123,11 @@ public class UI_forge : MonoBehaviour
 						}
 						GUI.Label(Crypto.Rect2(300f, 124f, 128f, 16f), Language.intxt[language, 141] + "   " + selweapon_minatk + " - " + selweapon_maxatk, "txt12_0");
 						GUI.Label(Crypto.Rect2(306f, 144f, 128f, 16f), Language.intxt[language, 153] + "   " + (selweapon_spd * 100f).ToString("F1"), "txt12_0");
+						if (selectweapon != cur_weapon)
+						{
+							DrawStatDeltaBadge(Crypto.Rect2(430f, 124f, 48f, 16f), selweapon_maxatk - equipped_maxatk);
+							DrawFloatDeltaBadge(Crypto.Rect2(430f, 144f, 48f, 16f), (selweapon_spd - equipped_spd) * 100f);
+						}
 						if (selweapon_grade > 1)
 						{
 							GUI.Label(Crypto.Rect2(306f, 164f, 128f, 16f), script_name.txt_cos[language, selweapon_special_txt], "txt12_b");
@@ -1091,6 +1157,7 @@ public class UI_forge : MonoBehaviour
 							cur_weapon = selectweapon;
 							oldweapon_meshkind = selweapon_meshkind;
 							oldweapon_kind = selweapon_kind;
+							RefreshEquippedComparisonCache();
 						}
 						if (GUI.Button(Crypto.Rect2(260f, 198f, 32f, 32f), string.Empty, erase))
 						{
@@ -1259,6 +1326,10 @@ public class UI_forge : MonoBehaviour
 						GUI.DrawTexture(Crypto.Rect2(302f, 104 + uniqueArmorRow * 20, 140f, 16f), titlebase_w);
 					}
 					GUI.Label(Crypto.Rect2(292f, 80f, 150f, 64f), Language.intxt[language, 142] + " + " + selequip_hp, "txt12_0");
+					if (selectequip != cur_equip)
+					{
+						DrawStatDeltaBadge(Crypto.Rect2(430f, 104f, 48f, 16f), selequip_hp - equipped_armor_def);
+					}
 					GUI.Label(Crypto.Rect2(292f, 100f, 150f, 64f), string.Empty + script_name.txt_cos[language, 35], "txt12_b");
 					GUI.Label(Crypto.Rect2(292f, 120f, 150f, 64f), string.Empty + script_name.txt_cos[language, selequip_special + 21], "txt12_b");
 					if (unlock_costume[selectequip - 6] > 0)
@@ -1272,6 +1343,7 @@ public class UI_forge : MonoBehaviour
 							Crypto.Save_int_key(SaveKeys.EquippedArmorSlotIndex, selectequip);
 							Crypto.Save_int_key(SaveKeys.EquippedArmorAppearanceIndex, selequip_index);
 							cur_equip = selectequip;
+							RefreshEquippedComparisonCache();
 						}
 					}
 					else
@@ -1303,6 +1375,10 @@ public class UI_forge : MonoBehaviour
 						GUI.DrawTexture(Crypto.Rect2(302f, 104 + normalArmorRow * 20, 140f, 16f), titlebase_w);
 					}
 					GUI.Label(Crypto.Rect2(292f, 80f, 150f, 64f), Language.intxt[language, 142] + " + " + selequip_hp, "txt12_0");
+					if (selectequip != cur_equip)
+					{
+						DrawStatDeltaBadge(Crypto.Rect2(430f, 104f, 48f, 16f), selequip_hp - equipped_armor_def);
+					}
 					if (selequip_special == 0)
 					{
 						GUI.Label(Crypto.Rect2(292f, 100f, 150f, 64f), string.Empty + script_name.txt_cos[language, selequip_special + 21], "txt12_0");
@@ -1320,6 +1396,7 @@ public class UI_forge : MonoBehaviour
 						Crypto.Save_int_key(SaveKeys.EquippedArmorSlotIndex, selectequip);
 						Crypto.Save_int_key(SaveKeys.EquippedArmorAppearanceIndex, selequip_index);
 						cur_equip = selectequip;
+						RefreshEquippedComparisonCache();
 					}
 					if (GUI.Button(Crypto.Rect2(260f, 198f, 32f, 32f), string.Empty, erase))
 					{
@@ -1546,12 +1623,13 @@ public class UI_forge : MonoBehaviour
 		}
 		else if (confirm == 7)
 		{
+			int slotCost = SinglePlayerBalance.GetSlotExpandJadeCost();
 			GUI.DrawTexture(Crypto.Rect2(112f, 90f, 256f, 128f), pop_blank2);
 			GUI.DrawTexture(Crypto.Rect2(160f, 98f, 160f, 18f), titlebase);
 			GUI.Label(Crypto.Rect2(120f, 120f, 230f, 16f), Language.intxt[language, 300], "txt12_0");
 			GUI.DrawTexture(Crypto.Rect2(186f, 134f, 32f, 32f), icon_unlock);
 			GUI.DrawTexture(Crypto.Rect2(244f, 142f, 16f, 16f), icon_jade);
-			GUI.Label(Crypto.Rect2(264f, 142f, 16f, 16f), "3", "txt12_b");
+			GUI.Label(Crypto.Rect2(264f, 142f, 16f, 16f), slotCost.ToString(), "txt12_b");
 			GUI.Label(Crypto.Rect2(112f, 162f, 256f, 16f), Language.intxt[language, 350], "txt12_b");
 			if (menu_kind == 1)
 			{
@@ -1568,22 +1646,22 @@ public class UI_forge : MonoBehaviour
 					script_soundUI.SoundOn(0);
 				}
 				confirm = 0;
-				if (jade >= 3)
+				if (jade >= slotCost)
 				{
-					if (Crypto.Property_change(-3, true))
+					if (Crypto.Property_change(-slotCost, true))
 					{
-						jade -= 3;
+						jade -= slotCost;
 						if (menu_kind == 1)
 						{
 							slot_weapon = Mathf.Min(6, slot_weapon + 1);
 							Crypto.Save_int_key(SaveKeys.WeaponSlotCount, slot_weapon);
-							PurchaseLog.LogOn(Language.intxt[language, 234] + " (3)\t" + Language.intxt[language, 235]);
+							PurchaseLog.LogOn(Language.intxt[language, 234] + " (" + slotCost + ")\t" + Language.intxt[language, 235]);
 						}
 						else
 						{
 							slot_costume = Mathf.Min(6, slot_costume + 1);
 							Crypto.Save_int_key(SaveKeys.ArmorSlotCount, slot_costume);
-							PurchaseLog.LogOn(Language.intxt[language, 234] + " (3)\t" + Language.intxt[language, 198]);
+							PurchaseLog.LogOn(Language.intxt[language, 234] + " (" + slotCost + ")\t" + Language.intxt[language, 198]);
 						}
 					}
 				}
@@ -1667,23 +1745,24 @@ public class UI_forge : MonoBehaviour
 		}
 		else if (confirm == 11)
 		{
+			int resetCost = SinglePlayerBalance.GetForgeResetJadeCost(margin);
 			GUI.DrawTexture(Crypto.Rect2(112f, 90f, 256f, 128f), pop_blank2);
 			GUI.Label(Crypto.Rect2(125f, 100f, 230f, 16f), Language.intxt[language, 385], "txt12_0");
 			GUI.Label(Crypto.Rect2(125f, 120f, 230f, 22f), Language.intxt[language, 386], "txt12_r");
 			GUI.DrawTexture(Crypto.Rect2(200f, 146f, 16f, 16f), icon_jade);
-			GUI.Label(Crypto.Rect2(224f, 146f, 48f, 16f), string.Empty + (10 + margin), "txt12_b");
+			GUI.Label(Crypto.Rect2(224f, 146f, 48f, 16f), string.Empty + resetCost, "txt12_b");
 			GUI.Label(Crypto.Rect2(125f, 164f, 230f, 16f), Language.intxt[language, 350], "txt12_b");
 			if (GUI.Button(Crypto.Rect2(170f, 180f, 64f, 32f), Language.intxt[language, 1], bt_yesno))
 			{
-				if (jade >= 10 + margin)
+				if (jade >= resetCost)
 				{
-					if (Crypto.Property_change(-(10 + margin), true))
+					if (Crypto.Property_change(-resetCost, true))
 					{
 						if (sound_UI != null)
 						{
 							script_soundUI.SoundOn(0);
 						}
-						jade -= 10 + margin;
+						jade -= resetCost;
 						// 清空武器种子十万位上的已强化次数，并归零强化攻击加成
 						weapon_seed[selectweapon] -= selweapon_upgrade * 100000;
 						weapon_plusup[selectweapon] = 0;
@@ -1695,9 +1774,10 @@ public class UI_forge : MonoBehaviour
 						{
 							Crypto.Save_int_key(SaveKeys.EquippedWeaponMaxAtk, selweapon_maxatk);
 							Crypto.Save_int_key(SaveKeys.EquippedWeaponMinAtk, selweapon_minatk);
+							RefreshEquippedComparisonCache();
 						}
 						maxupgrade = false;
-						PurchaseLog.LogOn(Language.intxt[language, 234] + " (10)\t" + Language.intxt[language, 384]);
+						PurchaseLog.LogOn(Language.intxt[language, 234] + " (" + resetCost + ")\t" + Language.intxt[language, 384]);
 					}
 					confirm = 0;
 				}

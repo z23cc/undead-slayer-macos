@@ -182,6 +182,25 @@
    - `BuildMacOS.cs` 新增后处理自动规范化 `Info.plist`（中文本地化、有效 `CFBundleVersion`、`NSHighResolutionCapable`、`GCSupportsControllerUserInteraction`，移除多余的 `NSAllowsArbitraryLoads`）；`tools/build_macos.sh` 优先使用 macOS 现代 `diskutil image create from` 打包零警告 DMG。
    - 接入内置 `com.unity.test-framework 1.8.0`，建立标准 `Assets/_Project/Scripts/Tests/Editor/`（`UndeadSlayer.Tests.Editor.asmdef`）与 8 项核心自动化回归测试（`./tools/build_macos.sh --test`）。
 
+---
+
+## 15. 玩法重制平衡、动作手感深度、宽屏贴边 HUD、终局模式与跨平台构建
+1. **单机重制平衡（`SinglePlayerBalance.cs`）**：
+   - 默认开启并支持在标题/大地图/战斗设置中一键切换回原版数值；移除 `TimeControl` 现实等待冷却（副将战后自动满血恢复）；通过三星完美通关、首通/重复击杀 Boss 关卡、封印之洞每 5 波及成就领奖自然发放曲玉与强化石；抬高 `UI_forge` 锻打进度随机下限并保底至少 `+1` 攻击，强化重置与槽位扩容降至 2 曲玉。
+2. **动作战斗手感与表现升级（`CombatEnhancements.cs` + `Cha_Control` + `Cha_Weapon` + `AI_Boss01` + `AI_Enemy01`）**：
+   - **极限闪避（子弹时间）**：敌方攻击碰撞体命中翻滚无敌帧内自动触发 `0.46s` 慢动作（`0.28x` 平滑恢复，严格避让暂停与教学冻结）+ 金边闪光 + 回复 18 SP 与 0.5 魂石 + 连击加成。
+   - **打击顿帧与连击评级 HUD**：重击/EX/擒拿/Boss 破防与斩杀触发 32~52ms 微顿帧（`0.08x` 防止旧脚本零时间步除零）；实时追踪连击数与 `D / C / B / A / S / SS / SSS` 动作评级。
+   - **顶部 12 名将专属血条横幅**：为全部 12 名 Boss 绘制带平滑拖尾扣血条、二阶段觉醒标识与修罗标签的顶部横幅。
+   - **战中双武器快速切换**：扩展 `KeyBindings` 至 16 项（新增 `SwapWeapon`，默认 `Tab`），支持战斗中循环切换背包内已拥有的武器并实时切换模型、动画流派、面板属性与特效词条。
+3. **宽屏贴边战斗 HUD 与透明属性对比**：
+   - 扩展 `ScreenAdapter` 与 `Cam_UI` / `Icon_Skill`：战斗场景开启「宽屏贴边 HUD」后，将 `Cam_UI` 正交投影按实际宽屏比例对称扩展并缓存锚点外移左右 HUD 元件，释放中央视野同时保证 100% 精准 3D 射线点击；支持暂停菜单实时切换。
+   - `UI_forge` 新增已装备武器/防具绿红属性差值显示；`General_Stat` + `UI_map` 新增副将兵种、隐藏资质总评（`/36`）及与当前出战副将的绿红属性对比。
+4. **终局可重玩性（`EndgameModes.cs` + `Spawn` + `UI_map` + `UI_result`）**：
+   - **无双修罗难度（NG+）**：提升小怪与 Boss 血量/攻速/伤害并提供 `1.5×` 金币与额外曲玉/强化石奖励。
+   - **名将连战（Boss Rush）**：世界地图专属入口，连续讨伐魏延至董卓全部 11 位主线名将（含刘备二阶段觉醒），波次间自动回复 35% HP/SP 与 2 魂石，持久化记录普通/修罗最快速通时间并结算高额奖励。
+5. **跨平台构建脚本、回归测试与开源规范**：
+   - 新增 `BuildWindows.cs`（Win64 D3D11/Vulkan）与 `BuildLinux.cs`（Linux/Steam Deck x64 Vulkan/OpenGLCore）；将 `ProjectIntegrityTests.cs` 扩充至 11 项 EditMode 自动化测试，并在 `README.md` 补充非商业怀旧技术重制声明。
+
 
 
 

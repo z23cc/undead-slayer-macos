@@ -50,6 +50,10 @@ public static class TimeControl
 	/// <summary>计算指定槽位自起始时间至今经过的整分钟数，结果钳制在 [0, 10000] 区间内。</summary>
 	public static int SubtractDelay(int _index)
 	{
+		if (SinglePlayerBalance.Enabled)
+		{
+			return 10000;
+		}
 		difference = DateTime.Now.Subtract(work_starttime[_index]);
 		int elapsedMinutes = 0;
 		if (difference.TotalMinutes > 10000.0)
