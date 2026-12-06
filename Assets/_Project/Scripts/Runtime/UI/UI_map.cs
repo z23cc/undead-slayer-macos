@@ -1731,7 +1731,26 @@ public class UI_map : MonoBehaviour
 					}
 					EndgameModes.ToggleShura();
 				}
-				if (GUI.Button(Crypto.Rect2(204f, 232f, 72f, 26f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 232f, 74f, 26f), RogueliteBoons.GetToggleLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					RogueliteBoons.Toggle();
+				}
+				string mapRadarLabel = (language == 1)
+					? (CombatEnhancements.ShowRadar ? "雷达:开" : "雷达:关")
+					: (CombatEnhancements.ShowRadar ? "Radar:ON" : "Radar:OFF");
+				if (GUI.Button(Crypto.Rect2(202f, 232f, 74f, 26f), mapRadarLabel, bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					CombatEnhancements.ToggleRadar();
+				}
+				if (GUI.Button(Crypto.Rect2(280f, 232f, 74f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					if (sound_UI != null)
 					{

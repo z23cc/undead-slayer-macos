@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -111,9 +112,32 @@ public static class CombatEnhancements
 		"Dong Zhuo"
 	};
 
+	public struct RunStats
+	{
+		public int maxCombo;
+		public int perfectDodges;
+		public int bossBreaks;
+		public int weaponSwaps;
+		public int assistCounters;
+		public int totalDamage;
+		public int enemiesDefeated;
+		public int boonStacks;
+		public string boonSummaryZh;
+		public string boonSummaryEn;
+		public bool hasData;
+	}
+
+	private const string RadarPrefKey = "desktop_tactical_radar";
+
 	private const float PerfectDodgeWindowSec = 0.36f;
 
 	private const float PerfectDodgeCooldownSec = 2.2f;
+
+	private const float PerfectDodgeBuffSec = 4.0f;
+
+	private const float AssistCounterWindowSec = 1.15f;
+
+	private const float SwiftSwapBuffSec = 5.0f;
 
 	private const float BulletTimeDurationSec = 0.46f;
 
@@ -122,6 +146,10 @@ public static class CombatEnhancements
 	private const float ComboTimeoutSec = 4.2f;
 
 	private static CombatEnhancementsRunner runner;
+
+	private static bool radarInitialized;
+
+	private static bool showRadar = true;
 
 	private static bool managingTimeScale;
 
@@ -137,6 +165,12 @@ public static class CombatEnhancements
 
 	private static float perfectDodgeCooldownUntil = -10f;
 
+	private static float perfectDodgeBuffUntil = -10f;
+
+	private static float assistCounterUntil = -10f;
+
+	private static float swiftSwapBuffUntil = -10f;
+
 	private static float perfectDodgeFlashAlpha;
 
 	private static int comboCount;
@@ -147,7 +181,25 @@ public static class CombatEnhancements
 
 	private static float comboPopScale = 1f;
 
+	private static int runPerfectDodges;
+
+	private static int runBossBreaks;
+
+	private static int runWeaponSwaps;
+
+	private static int runAssistCounters;
+
+	private static int runTotalDamage;
+
+	private static int runEnemiesDefeated;
+
+	private static RunStats lastRunStats;
+
 	private static AI_Boss01 activeBoss;
+
+	private static readonly HashSet<AI_Enemy01> trackedEnemies = new HashSet<AI_Enemy01>();
+
+	private static Cha_Control trackedHero;
 
 	private static float bossTrailRatio = 1f;
 
@@ -176,6 +228,143 @@ public static class CombatEnhancements
 	public static bool HasActiveBoss
 	{
 		get { return activeBoss != null && activeBoss.IsAlive; }
+	}
+
+	public static bool IsPerfectDodgeBuffActive
+	{
+		get { return Time.unscaledTime <= perfectDodgeBuffUntil; }
+	}
+
+	public static bool IsSwiftSwapBuffActive
+	{
+		get { return Time.unscaledTime <= swiftSwapBuffUntil; }
+	}
+
+	public static bool IsInAssistCounterWindow
+	{
+		get { return Time.unscaledTime <= assistCounterUntil; }
+	}
+
+	public static RunStats LastRunStats
+	{
+		get { return lastRunStats; }
+	}
+
+	public static bool ShowRadar
+	{
+		get
+		{
+			if (!radarInitialized)
+			{
+				radarInitialized = true;
+				showRadar = PlayerPrefs.GetInt(RadarPrefKey, 1) != 0;
+			}
+			return showRadar;
+		}
+		set
+		{
+			radarInitialized = true;
+			if (showRadar == value)
+			{
+				return;
+			}
+			showRadar = value;
+			PlayerPrefs.SetInt(RadarPrefKey, showRadar ? 1 : 0);
+			PlayerPrefs.Save();
+		}
+	}
+
+	public static void ToggleRadar()
+	{
+		ShowRadar = !ShowRadar;
+	}
+
+	public static void RegisterHero(Cha_Control hero)
+	{
+		trackedHero = hero;
+	}
+
+	public static void UnregisterHero(Cha_Control hero)
+	{
+		if (trackedHero == hero)
+		{
+			trackedHero = null;
+		}
+	}
+
+	public static void RegisterEnemy(AI_Enemy01 enemy)
+	{
+		if (enemy != null)
+		{
+			trackedEnemies.Add(enemy);
+		}
+	}
+
+	public static void UnregisterEnemy(AI_Enemy01 enemy)
+	{
+		if (enemy != null)
+		{
+			trackedEnemies.Remove(enemy);
+		}
+	}
+
+	public static void NotifyWeaponSwapped()
+	{
+		swiftSwapBuffUntil = Time.unscaledTime + SwiftSwapBuffSec;
+		runWeaponSwaps++;
+	}
+
+	public static void NotifyAssistCounterTriggered()
+	{
+		assistCounterUntil = -10f;
+		runAssistCounters++;
+		if (activeBoss != null && activeBoss.IsAlive)
+		{
+			activeBoss.ApplyPoiseDamage(28f * RogueliteBoons.GetPoiseDamageMultiplier(IsSwiftSwapBuffActive));
+		}
+		TriggerHitstop(0.044f);
+		int lang = PlayerPrefs.GetInt("language", 1);
+		ShowToast(
+			(lang == 1) ? "极限援护 · 破阵切将!" : "ASSIST COUNTER!",
+			new Color(0.95f, 0.72f, 1.0f, 1f),
+			1.5f
+		);
+	}
+
+	public static void NotifyBossBroken()
+	{
+		runBossBreaks++;
+		TriggerHitstop(0.055f);
+		int lang = PlayerPrefs.GetInt("language", 1);
+		ShowToast(
+			(lang == 1) ? "破防! BREAK · 5 秒 1.5x 易伤爆发" : "STAGGER BREAK! 1.5x DAMAGE (5s)",
+			new Color(1.0f, 0.80f, 0.22f, 1f),
+			2.0f
+		);
+	}
+
+	public static void SnapshotRunStatsForResult()
+	{
+		RogueliteBoons.SnapshotRunForResult();
+		lastRunStats = new RunStats
+		{
+			maxCombo = maxCombo,
+			perfectDodges = runPerfectDodges,
+			bossBreaks = runBossBreaks,
+			weaponSwaps = runWeaponSwaps,
+			assistCounters = runAssistCounters,
+			totalDamage = runTotalDamage,
+			enemiesDefeated = runEnemiesDefeated,
+			boonStacks = RogueliteBoons.LastRunTotalStacks,
+			boonSummaryZh = RogueliteBoons.GetLastRunSummary(1),
+			boonSummaryEn = RogueliteBoons.GetLastRunSummary(0),
+			hasData = (maxCombo > 0 || runTotalDamage > 0 || runPerfectDodges > 0 || runBossBreaks > 0 || runEnemiesDefeated > 0)
+		};
+	}
+
+	public static void ClearLastRunStats()
+	{
+		lastRunStats = default(RunStats);
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -207,12 +396,22 @@ public static class CombatEnhancements
 		bulletTimeBlendRemaining = 0f;
 		dodgeWindowExpiresAt = -10f;
 		perfectDodgeCooldownUntil = -10f;
+		perfectDodgeBuffUntil = -10f;
+		assistCounterUntil = -10f;
+		swiftSwapBuffUntil = -10f;
 		perfectDodgeFlashAlpha = 0f;
 		comboCount = 0;
 		maxCombo = 0;
 		comboTimer = 0f;
 		comboPopScale = 1f;
+		runPerfectDodges = 0;
+		runBossBreaks = 0;
+		runWeaponSwaps = 0;
+		runAssistCounters = 0;
+		runTotalDamage = 0;
+		runEnemiesDefeated = 0;
 		activeBoss = null;
+		trackedEnemies.Clear();
 		bossTrailRatio = 1f;
 		bossBannerAlpha = 0f;
 		toastText = string.Empty;
@@ -391,7 +590,10 @@ public static class CombatEnhancements
 			return false;
 		}
 		dodgeWindowExpiresAt = -10f;
-		perfectDodgeCooldownUntil = now + PerfectDodgeCooldownSec;
+		perfectDodgeCooldownUntil = now + PerfectDodgeCooldownSec * RogueliteBoons.GetPerfectDodgeCooldownMultiplier();
+		perfectDodgeBuffUntil = now + PerfectDodgeBuffSec;
+		assistCounterUntil = now + AssistCounterWindowSec;
+		runPerfectDodges++;
 		bulletTimeRemaining = BulletTimeDurationSec;
 		bulletTimeBlendRemaining = BulletTimeBlendSec;
 		managingTimeScale = true;
@@ -405,7 +607,7 @@ public static class CombatEnhancements
 		}
 		if (ui != null)
 		{
-			ui.GainSoul(0.5f);
+			ui.GainSoul(0.5f + RogueliteBoons.GetPerfectDodgeBonusSoul());
 		}
 
 		comboCount += 2;
@@ -417,10 +619,13 @@ public static class CombatEnhancements
 		comboPopScale = 1.45f;
 
 		int lang = PlayerPrefs.GetInt("language", 1);
+		string allyKey = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly));
 		ShowToast(
-			(lang == 1) ? "极限闪避!  +SP  +魂石" : "PERFECT DODGE!  +SP  +SOUL",
+			(lang == 1)
+				? ("极限闪避!  +SP +魂石  (可按 " + allyKey + " 援护切将)")
+				: ("PERFECT DODGE!  +SP +SOUL  (" + allyKey + " Assist)"),
 			new Color(1.0f, 0.88f, 0.34f, 1f),
-			1.25f
+			1.35f
 		);
 		return true;
 	}
@@ -453,6 +658,19 @@ public static class CombatEnhancements
 		if (comboCount > maxCombo)
 		{
 			maxCombo = comboCount;
+		}
+		if (damage > 0)
+		{
+			runTotalDamage += damage;
+		}
+		if (isKill)
+		{
+			runEnemiesDefeated++;
+			float healRatio = RogueliteBoons.GetKillHealRatio(isBoss);
+			if (healRatio > 0f && trackedHero != null)
+			{
+				trackedHero.HealPercent(healRatio);
+			}
 		}
 		comboTimer = ComboTimeoutSec;
 		comboPopScale = isHeavy ? 1.38f : 1.18f;
@@ -695,7 +913,87 @@ public static class CombatEnhancements
 				DrawToastBanner(w, h);
 			}
 
+			// 6. 左下角极简战术战场雷达（M 键可显隐）
+			if (ShowRadar && trackedHero != null && trackedHero.isActiveAndEnabled)
+			{
+				DrawTacticalRadar(w, h, lang);
+			}
+
 			GUI.color = Color.white;
+		}
+
+		private void DrawTacticalRadar(float w, float h, int lang)
+		{
+			float size = Mathf.Clamp(h * 0.145f, 92f, 190f);
+			float marginX = Mathf.Clamp(w * 0.014f, 12f, 28f);
+			float bottomOffset = Mathf.Clamp(h * 0.068f, 44f, 104f);
+			Rect box = new Rect(marginX, h - bottomOffset - size, size, size);
+
+			GUI.color = new Color(0.04f, 0.06f, 0.10f, 0.66f);
+			GUI.DrawTexture(box, whiteTex);
+			GUI.color = new Color(0.68f, 0.56f, 0.30f, 0.65f);
+			GUI.DrawTexture(new Rect(box.x, box.y, box.width, 1.5f), whiteTex);
+			GUI.DrawTexture(new Rect(box.x, box.yMax - 1.5f, box.width, 1.5f), whiteTex);
+			GUI.DrawTexture(new Rect(box.x, box.y, 1.5f, box.height), whiteTex);
+			GUI.DrawTexture(new Rect(box.xMax - 1.5f, box.y, 1.5f, box.height), whiteTex);
+
+			// 十字辅助准线
+			GUI.color = new Color(1f, 1f, 1f, 0.10f);
+			GUI.DrawTexture(new Rect(box.x + size * 0.5f, box.y + 4f, 1f, size - 8f), whiteTex);
+			GUI.DrawTexture(new Rect(box.x + 4f, box.y + size * 0.5f, size - 8f, 1f), whiteTex);
+
+			float minX = -trackedHero.limit_x;
+			float maxX = trackedHero.limit_x;
+			float minZ = trackedHero.limit_y_b;
+			float maxZ = trackedHero.limit_y_f;
+			float spanX = Mathf.Max(0.5f, maxX - minX);
+			float spanZ = Mathf.Max(0.5f, maxZ - minZ);
+			float pad = 8f;
+			float inner = size - pad * 2f;
+
+			// 绘制杂兵红点
+			float enemyDot = Mathf.Clamp(size * 0.036f, 3.5f, 7f);
+			GUI.color = new Color(0.96f, 0.28f, 0.24f, 0.90f);
+			foreach (AI_Enemy01 e in trackedEnemies)
+			{
+				if (e == null || !e.isActiveAndEnabled)
+				{
+					continue;
+				}
+				Vector3 p = e.transform.position;
+				float nx = Mathf.Clamp01((p.x - minX) / spanX);
+				float nz = Mathf.Clamp01((p.z - minZ) / spanZ);
+				float dx = box.x + pad + nx * inner - enemyDot * 0.5f;
+				float dy = box.y + pad + (1f - nz) * inner - enemyDot * 0.5f;
+				GUI.DrawTexture(new Rect(dx, dy, enemyDot, enemyDot), whiteTex);
+			}
+
+			// 绘制 Boss 脉动金色高亮方块
+			if (activeBoss != null && activeBoss.IsAlive)
+			{
+				Vector3 bp = activeBoss.transform.position;
+				float nx = Mathf.Clamp01((bp.x - minX) / spanX);
+				float nz = Mathf.Clamp01((bp.z - minZ) / spanZ);
+				float pulse = 1.0f + 0.22f * Mathf.Sin(Time.unscaledTime * 8f);
+				float bossDot = Mathf.Clamp(size * 0.075f, 7f, 14f) * pulse;
+				float dx = box.x + pad + nx * inner - bossDot * 0.5f;
+				float dy = box.y + pad + (1f - nz) * inner - bossDot * 0.5f;
+				GUI.color = activeBoss.IsBroken ? new Color(0.84f, 0.44f, 1.0f, 1f) : new Color(1.0f, 0.82f, 0.20f, 1f);
+				GUI.DrawTexture(new Rect(dx, dy, bossDot, bossDot), whiteTex);
+			}
+
+			// 绘制主角亮绿中心点
+			Vector3 hp = trackedHero.transform.position;
+			float hnx = Mathf.Clamp01((hp.x - minX) / spanX);
+			float hnz = Mathf.Clamp01((hp.z - minZ) / spanZ);
+			float heroDot = Mathf.Clamp(size * 0.062f, 6f, 11f);
+			GUI.color = new Color(0.28f, 1.0f, 0.54f, 1f);
+			GUI.DrawTexture(new Rect(box.x + pad + hnx * inner - heroDot * 0.5f, box.y + pad + (1f - hnz) * inner - heroDot * 0.5f, heroDot, heroDot), whiteTex);
+
+			// 顶角极简标签
+			string lbl = (lang == 1) ? "雷达 [M]" : "MAP [M]";
+			GUI.color = new Color(0.86f, 0.84f, 0.78f, 0.75f);
+			GUI.Label(new Rect(box.x + 4f, box.y + 1f, size - 8f, 18f), lbl, bossHpStyle);
 		}
 
 		private void DrawBossHealthBar(float w, float h, int lang)
@@ -722,12 +1020,15 @@ public static class CombatEnhancements
 			}
 
 			float nameH = Mathf.Clamp(h * 0.028f, 18f, 36f);
-			Rect panelRect = new Rect(x - 10f, y - 4f, barW + 20f, nameH + barH + 14f);
-			GUI.color = new Color(0.05f, 0.04f, 0.07f, 0.72f * alpha);
+			float poiseH = Mathf.Clamp(h * 0.009f, 6f, 12f);
+			Rect panelRect = new Rect(x - 10f, y - 4f, barW + 20f, nameH + barH + poiseH + 20f);
+			GUI.color = new Color(0.05f, 0.04f, 0.07f, 0.74f * alpha);
 			GUI.DrawTexture(panelRect, whiteTex);
 
-			// 暖金细框
-			GUI.color = new Color(0.86f, 0.68f, 0.30f, 0.75f * alpha);
+			// 暖金细框（破防时高亮紫金脉冲）
+			GUI.color = activeBoss.IsBroken
+				? new Color(0.90f, 0.50f, 1.00f, 0.90f * alpha)
+				: new Color(0.86f, 0.68f, 0.30f, 0.75f * alpha);
 			GUI.DrawTexture(new Rect(panelRect.x, panelRect.y, panelRect.width, 2f), whiteTex);
 			GUI.DrawTexture(new Rect(panelRect.x, panelRect.yMax - 2f, panelRect.width, 2f), whiteTex);
 
@@ -735,8 +1036,13 @@ public static class CombatEnhancements
 
 			int curHp = Mathf.Max(0, activeBoss.CurrentHp);
 			int maxHp = Mathf.Max(1, activeBoss.MaxHp);
-			string hpStr = curHp + " / " + maxHp;
-			DrawShadowedText(new Rect(x + barW * 0.65f, y, barW * 0.35f, nameH), hpStr, bossHpStyle, new Color(0.95f, 0.86f, 0.74f, alpha));
+			string hpStr = activeBoss.IsBroken
+				? (((lang == 1) ? "破防易伤 1.5x  " : "BROKEN 1.5x  ") + activeBoss.BreakTimeRemaining.ToString("F1") + "s")
+				: (curHp + " / " + maxHp);
+			Color hpTextCol = activeBoss.IsBroken
+				? new Color(1.0f, 0.82f, 0.32f, alpha)
+				: new Color(0.95f, 0.86f, 0.74f, alpha);
+			DrawShadowedText(new Rect(x + barW * 0.56f, y, barW * 0.44f, nameH), hpStr, bossHpStyle, hpTextCol);
 
 			float fillY = y + nameH + 2f;
 			Rect bgBar = new Rect(x, fillY, barW, barH);
@@ -759,6 +1065,24 @@ public static class CombatEnhancements
 			// 顶部高光条
 			GUI.color = new Color(1f, 1f, 1f, 0.22f * alpha);
 			GUI.DrawTexture(new Rect(x, fillY, barW * hpRatio, Mathf.Max(2f, barH * 0.28f)), whiteTex);
+
+			// Boss 金色架势 / 破防条（位于血条正下方）
+			float poiseY = fillY + barH + 4f;
+			GUI.color = new Color(0.10f, 0.09f, 0.14f, 0.92f * alpha);
+			GUI.DrawTexture(new Rect(x, poiseY, barW, poiseH), whiteTex);
+			if (activeBoss.IsBroken)
+			{
+				float breakRatio = Mathf.Clamp01(activeBoss.BreakTimeRemaining / 5.0f);
+				float pulse = 0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 16f);
+				GUI.color = new Color(0.82f, 0.42f, 1.0f, pulse * alpha);
+				GUI.DrawTexture(new Rect(x, poiseY, barW * breakRatio, poiseH), whiteTex);
+			}
+			else
+			{
+				float poiseRatio = Mathf.Clamp01(activeBoss.PoiseRatio);
+				GUI.color = new Color(0.96f, 0.76f, 0.24f, 0.94f * alpha);
+				GUI.DrawTexture(new Rect(x, poiseY, barW * poiseRatio, poiseH), whiteTex);
+			}
 		}
 
 		private void DrawModeStatusBadge(float w, float h, int lang)

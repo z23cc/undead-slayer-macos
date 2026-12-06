@@ -95,7 +95,9 @@ public class Icon_FillBox : MonoBehaviour
 	{
 		if (cur_cooltime < max_cooltime)
 		{
-			cur_moveUV += scaleratio * Time.deltaTime;
+			float cdSpeed = RogueliteBoons.GetCooldownSpeedMultiplier();
+			float stepDt = Time.deltaTime * cdSpeed;
+			cur_moveUV += scaleratio * stepDt;
 			if (cur_moveUV - prev_moveUV > 0.002f)
 			{
 				thismesh.uv = new Vector2[4]
@@ -107,7 +109,7 @@ public class Icon_FillBox : MonoBehaviour
 				};
 				prev_moveUV = cur_moveUV;
 			}
-			cur_cooltime += Time.deltaTime;
+			cur_cooltime += stepDt;
 			isthisready = false;
 		}
 		else if (!isthisready)

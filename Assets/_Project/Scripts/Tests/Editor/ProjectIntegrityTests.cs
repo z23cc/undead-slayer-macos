@@ -254,4 +254,128 @@ public class ProjectIntegrityTests
         Assert.IsTrue(CmBillingAndroid.Instance.IsMusicEnabled());
         Assert.IsFalse(CmBillingAndroid.Instance.GetActivateFlag("000"));
     }
+
+    [Test]
+    public void RogueliteBoons_DraftDrawsUniqueChoicesAndMultipliersScale()
+    {
+        bool origEnabled = RogueliteBoons.Enabled;
+        try
+        {
+            RogueliteBoons.Enabled = true;
+            RogueliteBoons.ResetRun();
+            Assert.AreEqual(0, RogueliteBoons.TotalActiveStacks);
+
+            RogueliteBoons.BoonId[] choices = new RogueliteBoons.BoonId[3];
+            int count = RogueliteBoons.DrawDraftChoices(choices);
+            Assert.AreEqual(3, count);
+            Assert.AreNotEqual(choices[0], choices[1]);
+            Assert.AreNotEqual(choices[1], choices[2]);
+            Assert.AreNotEqual(choices[0], choices[2]);
+
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.TitanStrength);
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.PoiseCrusher);
+            RogueliteBoons.GrantBoon(RogueliteBoons.BoonId.Executioner);
+            Assert.AreEqual(3, RogueliteBoons.TotalActiveStacks);
+
+            float normalMul = RogueliteBoons.GetOutgoingDamageMultiplier(false, false, 0, false, false);
+            float burstMul = RogueliteBoons.GetOutgoingDamageMultiplier(true, true, 0, false, false);
+            Assert.AreEqual(1.22f, normalMul, 0.001f);
+            Assert.AreEqual(1.92f, burstMul, 0.001f);
+            Assert.AreEqual(1.45f, RogueliteBoons.GetPoiseDamageMultiplier(false), 0.001f);
+
+            RogueliteBoons.SnapshotRunForResult();
+            Assert.AreEqual(3, RogueliteBoons.LastRunTotalStacks);
+            Assert.IsFalse(string.IsNullOrEmpty(RogueliteBoons.GetLastRunSummary(1)));
+            Assert.IsFalse(string.IsNullOrEmpty(RogueliteBoons.GetLastRunSummary(0)));
+        }
+        finally
+        {
+            RogueliteBoons.ResetRun();
+            RogueliteBoons.Enabled = origEnabled;
+        }
+    }
+
+    [Test]
+    public void SinglePlayerBalance_ReforgeMutatesOnlyAffixAndPromotesGrade1()
+    {
+        // 初始 1 星长剑种子 10540：grade=1, special=0, spd=5, min=4, max=0
+        int reforgedStarter = SinglePlayerBalance.ReforgeWeaponAffixSeed(10540);
+        int starterGrade = (reforgedStarter / 10000) % 10;
+        int starterAffix = (reforgedStarter / 1000) % 10;
+        Assert.AreEqual(2, starterGrade, "1-star weapon should awaken to 2-star on reforge.");
+        Assert.AreNotEqual(0, starterAffix, "Random reforge must guarantee a different affix.");
+        Assert.AreEqual(540, reforgedStarter % 1000, "Attack and speed digits must remain untouched.");
+
+        // 高阶 4 星 +3 强化武器种子 17342599：weaponIdx=17, upgrade=3, grade=4, special=2, low=599
+        int reforgedHigh = SinglePlayerBalance.ReforgeWeaponAffixSeed(17342599, 5);
+        Assert.AreEqual(17345599, reforgedHigh);
+        Assert.Greater(SinglePlayerBalance.GetReforgeCoinCost(17), SinglePlayerBalance.GetReforgeCoinCost(0));
+    }
+
+    [Test]
+    public void VirtualGamepad_InputBufferWindowWorksCleanly()
+    {
+        VirtualGamepad.ResetInputs();
+        VirtualGamepad.BufferDodge(10.00f);
+        Assert.IsTrue(VirtualGamepad.ConsumeDodge(10.12f), "Should consume within 160ms buffer window.");
+        Assert.IsFalse(VirtualGamepad.ConsumeDodge(10.13f), "Consumed buffer must not fire twice.");
+
+        VirtualGamepad.BufferDodge(20.00f);
+        Assert.IsFalse(VirtualGamepad.ConsumeDodge(20.25f), "Expired buffer beyond 160ms must not consume.");
+        VirtualGamepad.ResetInputs();
+    }
+
+    [Test]
+    public void CombatEnhancements_RadarTogglePersists()
+    {
+        bool origRadar = CombatEnhancements.ShowRadar;
+        try
+        {
+            CombatEnhancements.ShowRadar = false;
+            Assert.IsFalse(CombatEnhancements.ShowRadar);
+            CombatEnhancements.ToggleRadar();
+            Assert.IsTrue(CombatEnhancements.ShowRadar);
+        }
+        finally
+        {
+            CombatEnhancements.ShowRadar = origRadar;
+        }
+    }
+
+    [Test]
+    public void RemasterArt_BoonIconsNormalMapsAndBlenderWeaponsAreValid()
+    {
+        for (int i = 0; i < RogueliteBoons.BoonCount; i++)
+        {
+            Texture2D icon = Resources.Load<Texture2D>("Boons/boon_" + i);
+            Assert.IsNotNull(icon, "Missing Soul Boon emblem Resources/Boons/boon_" + i);
+            Assert.AreEqual(256, icon.width);
+            Assert.AreEqual(256, icon.height);
+        }
+
+        // Verify Blender HD weapons fit exact Unity local grip pivot & +Z blade axis
+        for (int w = 0; w < 3; w++)
+        {
+            GameObject wp = Resources.Load<GameObject>("wp_" + w);
+            Assert.IsNotNull(wp, "Missing weapon prefab wp_" + w);
+            MeshFilter mf = wp.GetComponentInChildren<MeshFilter>();
+            MeshRenderer mr = wp.GetComponentInChildren<MeshRenderer>();
+            Assert.IsNotNull(mf);
+            Assert.IsNotNull(mf.sharedMesh);
+            Assert.Greater(mf.sharedMesh.vertexCount, 200, "Expected HD Blender mesh on wp_" + w);
+            Bounds b = mf.sharedMesh.bounds;
+            Assert.Greater(b.max.z, 0.09f, "Blade tip should extend along +Z on wp_" + w);
+            Assert.Less(b.min.z, -0.02f, "Pommel should extend along -Z behind hand grip on wp_" + w);
+            Assert.IsNotNull(mr.sharedMaterial);
+            Assert.IsNotNull(mr.sharedMaterial.GetTexture("_BumpMap"), "HD weapon material must bind _BumpMap");
+        }
+
+        // Verify 3D arena & boss materials have tangent-space normal maps bound
+        Material map01Mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/map01.mat");
+        Assert.IsNotNull(map01Mat);
+        Assert.IsNotNull(map01Mat.GetTexture("_BumpMap"), "map01.mat should have map01_n bound to _BumpMap");
+        Material boss10Mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Art/Materials/boss10.mat");
+        Assert.IsNotNull(boss10Mat);
+        Assert.IsNotNull(boss10Mat.GetTexture("_BumpMap"), "boss10.mat should have boss10_n bound to _BumpMap");
+    }
 }

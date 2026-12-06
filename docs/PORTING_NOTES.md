@@ -201,6 +201,40 @@
 5. **跨平台构建脚本、回归测试与开源规范**：
    - 新增 `BuildWindows.cs`（Win64 D3D11/Vulkan）与 `BuildLinux.cs`（Linux/Steam Deck x64 Vulkan/OpenGLCore）；将 `ProjectIntegrityTests.cs` 扩充至 11 项 EditMode 自动化测试，并在 `README.md` 补充非商业怀旧技术重制声明。
 
+---
+
+## 16. 现代动作 ARPG 2.0 升级（输入缓冲、预警与闪白、Boss 破防、战魂赐福三选一、战术雷达与词条重铸）
+1. **160ms 输入缓冲、闪避取消后摇与援护反击切将（`VirtualGamepad.cs` + `Cha_Control.cs` + `UI_Ingame.cs`）**：
+   - 将闪避、擒拿、跳跃、EX QTE、技能 1~5、切将与换武升级为时间戳式 `160ms` 输入缓冲，并在普通挥砍硬直期允许翻滚取消后摇。
+   - 触发极限闪避后开启 `1.15s`「援护反击」窗口（期间按 `Q` 0 SP 切换副将并赋予 `1.2s` 无敌），同时开启 `4.0s` 极限闪避反击增益与 `Tab` 换武后 `5.0s`「切刃连携」增益。
+2. **地面攻击预警与 0 分配 Shader 受击闪白（`CombatTelegraphAndFlash.cs` + `UndeadRemasterLighting.cginc` + `AI_Boss01` + `AI_Enemy01`）**：
+   - 使用工程 `Always Included Shaders` 内置 `Sprites/Default` 程序化绘制 Boss 圆形范围预警、前方冲锋红毯与小怪挥砍警戒环（零独立贴图依赖、跨平台零粉屏风险）。
+   - 在 `UndeadRemasterLighting.cginc` 增加 `_HitFlash` 参数并通过 `MaterialPropertyBlock` 驱动 50~60ms 炽白受击闪光，避免材质实例化与 GC 分配。
+3. **Boss 金色架势破防条（Poise / Stagger）与本局战斗数据追踪（`AI_Boss01.cs` + `CombatEnhancements.cs` + `UI_result.cs`）**：
+   - 顶部 Boss 横幅下方新增金色架势槽：普攻/重击/技能/极限闪避持续削韧，归零后触发 5.0 秒 **「破防易伤 1.5×」** 窗口与击破顿帧。
+   - `CombatEnhancements.RunStats` 全程记录最高连击、极限闪避、Boss 破防、援护反击、切刃换武、斩敌数、总伤害与赐福汇总，在结算页 `UI_result` 左上角呈现现代玻璃态「本局高光战报」卡片。
+4. **Roguelite 局内「战魂赐福 · 三选一」（`RogueliteBoons.cs` + `Spawn.cs` + `UI_Ingame.cs` + `Icon_FillBox.cs`）**：
+   - 实现 12 种分稀有度（普通/稀有/传说）局内强化卡，在名将连战波间、封印之洞波间与多波次主线关卡中弹出，支持鼠标、`1/2/3` 与手柄 `A/X/B` 快捷选卡；在标题、大地图与战斗暂停设置中提供一键开关（默认开启）。
+5. **左下角战术雷达小地图与铁匠铺词条重铸（`CombatEnhancements.cs` + `SinglePlayerBalance.cs` + `UI_forge.cs`）**：
+   - 新增左下角实时战术雷达（`M` 键或设置页一键开关），显示主角朝向、小怪红点、Boss 金点与掉落光点；铁匠铺新增「重铸」功能，消耗金币刷新武器千位特殊词条并将 1 星白板同步觉醒为 2 星。
+   - `ProjectIntegrityTests.cs` 扩充至 15 项 EditMode 自动化测试，覆盖战魂赐福三选一与倍率、武器词条重铸保底算法、160ms 输入缓冲与战术雷达开关。
+
+---
+
+## 17. 高水准美术迭代里程碑 1（暗黑水墨鎏金重绘、全 3D 法线贴图 PBR 与 Blender 5.2 精雕武器）
+1. **统一画风重绘与零白边透明抠图（`tools/process_remaster_art.py`）**：
+   - 重绘主标题 1920×1280 全景概念图 `bg_intro.png`、汉宫木廊 `bg_castle_inner.png`、无文字高清夏侯惇 macOS 应用图标 `app_icon_512.png`。
+   - 为 Roguelite 战魂赐福系统绘制全部 **12 枚分稀有度手绘鎏金徽章**（精锐银铜 / 稀有绯金 / 传说盘龙皇金，`Resources/Boons/boon_0~11.png`），同步接入 `RogueliteBoons.cs` 三选一卡面居中展示与战斗左上角图标徽章条。
+   - 确立暗黑水墨厚涂 Boss 切入大立绘标准，完成首批 **吕布（`portrait_boss10.png`）** 与 **魏延（`portrait_boss1.png`）** 重绘及色键去溢色精准透明抠图（零绿边/品红边）。
+2. **全工程 3D 逐像素法线贴图 PBR 管线（`tools/generate_pbr_maps.py` + 5 大 Shader + `ApplyRemasterArtAssets.cs`）**：
+   - 使用双边去噪 + 多尺度 Scharr 梯度为 6 套 3D 战场（`map01~06`）、全部 11 位 Boss、全套主角铠甲（`costume01~16`）、全部敌兵与武器自动合成 **104 张切线空间法线贴图**（Metal `BC5` + Kaiser Mipmap）。
+   - 在 `UndeadRemasterLighting.cginc` 引入屏幕空间 CotangentFrame 逐像素法线扰动，升级 `Mobile-Diffuse` / `Mobile-VertexLit*` / `Mobile Lightmap Only` 全部支持 `_BumpMap`（无需旧网格顶点 TANGENT），自动绑定至 86 个 3D 材质，原版/重制一键平滑切换。
+3. **Blender 5.2 精雕三大主角流派 3D 武器（`tools/blender/forge_hero_weapons.py`）**：
+   - 通过 Blender 5.2.1 无头 `bmesh` 建模与 EEVEE 四视图质检，重铸 `wp_0`（汉环首重剑，746 tris）、`wp_1`（狼牙双弯刀，440 tris）与 `wp_2`（鎏金龙牙枪，608 tris），配合程序化锻钢/鎏金/缠革/漆木 PBR 漫反射+法线图集（`wp_remaster_atlas`），导入 Unity 严格保持原握柄原点与 `+Z` 刃尖朝向（误差 ≤ 4mm），开启实时投射阴影。
+   - `ProjectIntegrityTests.cs` 扩充至 **16 项** EditMode 自动化测试，自动校验 12 枚赐福徽章、3 把 Blender 高模武器轴向边界与 3D 法线贴图绑定。
+
+
+
 
 
 

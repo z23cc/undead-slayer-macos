@@ -474,15 +474,26 @@ public class UI_Ingame_GUI : MonoBehaviour
 						rebindListening = -1;
 					}
 				}
-				if (GUI.Button(Crypto.Rect2(124f, 214f, 112f, 24f), SinglePlayerBalance.GetToggleLabel(language, true), bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 214f, 74f, 24f), SinglePlayerBalance.GetToggleLabel(language, true), bt_yesno))
 				{
 					SinglePlayerBalance.Toggle();
 				}
-				if (GUI.Button(Crypto.Rect2(242f, 214f, 112f, 24f), ScreenAdapter.GetWidescreenHudLabel(language, true), bt_yesno))
+				if (GUI.Button(Crypto.Rect2(202f, 214f, 74f, 24f), ScreenAdapter.GetWidescreenHudLabel(language, true), bt_yesno))
 				{
 					ScreenAdapter.ToggleWidescreenHud();
 				}
-				if (GUI.Button(Crypto.Rect2(204f, 244f, 72f, 26f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(280f, 214f, 74f, 24f), RogueliteBoons.GetToggleLabel(language, true), bt_yesno))
+				{
+					RogueliteBoons.Toggle();
+				}
+				string radarLabel = (language == 1)
+					? (CombatEnhancements.ShowRadar ? "雷达:开" : "雷达:关")
+					: (CombatEnhancements.ShowRadar ? "Radar:ON" : "Radar:OFF");
+				if (GUI.Button(Crypto.Rect2(124f, 244f, 112f, 26f), radarLabel, bt_yesno))
+				{
+					CombatEnhancements.ToggleRadar();
+				}
+				if (GUI.Button(Crypto.Rect2(242f, 244f, 112f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					option = false;
 					showKeybinds = false;

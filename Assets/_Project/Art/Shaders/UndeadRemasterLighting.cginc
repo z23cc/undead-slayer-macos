@@ -5,11 +5,45 @@
 
 fixed4 _LightColor0;
 half _RemasterStrength;
+half _HitFlash;
 
 inline half3 SafeNormalizeHalf3(half3 v, half3 fallbackDir)
 {
     half lenSq = dot(v, v);
     return lenSq > 1e-6h ? (v * rsqrt(lenSq)) : fallbackDir;
+}
+
+// Screen-space cotangent frame normal perturbation (Christian Schuler):
+// Works cleanly on ALL meshes including legacy 2012 assets without vertex TANGENT streams.
+inline half3 PerturbNormalCotangent(half3 worldNormal, float3 worldPos, float2 uv, half3 tangentNormal, half bumpScale)
+{
+    half3 N = SafeNormalizeHalf3(worldNormal, half3(0.0h, 1.0h, 0.0h));
+    if (bumpScale <= 0.001h)
+    {
+        return N;
+    }
+    float3 dp1 = ddx(worldPos);
+    float3 dp2 = ddy(worldPos);
+    float2 duv1 = ddx(uv);
+    float2 duv2 = ddy(uv);
+
+    float3 dp2perp = cross(dp2, (float3)N);
+    float3 dp1perp = cross((float3)N, dp1);
+    float3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+    float3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+
+    float maxLenSq = max(dot(T, T), dot(B, B));
+    if (maxLenSq < 1e-10)
+    {
+        return N;
+    }
+    float invMax = rsqrt(maxLenSq);
+    half3 tVec = (half3)(T * invMax);
+    half3 bVec = (half3)(B * invMax);
+
+    half2 tnXY = tangentNormal.xy * bumpScale;
+    half tnZ = sqrt(saturate(1.0h - dot(tnXY, tnXY)));
+    return SafeNormalizeHalf3(tVec * tnXY.x + bVec * tnXY.y + N * tnZ, N);
 }
 
 inline half3 ComputeRemasterCharacterLighting(
@@ -30,7 +64,7 @@ inline half3 ComputeRemasterCharacterLighting(
     half remaster = saturate(_RemasterStrength);
     if (remaster <= 0.001h)
     {
-        return classicCol;
+        return lerp(classicCol, half3(1.35h, 1.32h, 1.25h), saturate(_HitFlash));
     }
 
     // Detect active Directional Light vs no-light showcase scenes (Forge / Pet)
@@ -89,7 +123,8 @@ inline half3 ComputeRemasterCharacterLighting(
     // Soft highlight shoulder only above 0.95 so sunlit armor never clips flat white while staying bright
     half3 over = max(lit - 0.95h, 0.0h);
     half3 remasterCol = min(lit, 0.95h) + over / (1.0h + over * 1.4h) * 0.35h;
-    return lerp(classicCol, remasterCol, remaster);
+    half3 finalCol = lerp(classicCol, remasterCol, remaster);
+    return lerp(finalCol, half3(1.45h, 1.40h, 1.30h), saturate(_HitFlash));
 }
 
 #endif

@@ -18,7 +18,7 @@ public class Login_again : MonoBehaviour
 
 	private void Update()
 	{
-		if (KeyBindings.IsCapturing)
+		if (KeyBindings.IsCapturing || RogueliteBoons.IsDraftOpen)
 		{
 			return;
 		}

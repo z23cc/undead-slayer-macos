@@ -382,7 +382,11 @@ public class Cha_Control : MonoBehaviour
 
 	public bool CanGamepadDodge
 	{
-		get { return chamovestat < 50 && chamovestat >= 0 && sp >= weaponweight * 2f; }
+		get
+		{
+			float cost = weaponweight * 2f * RogueliteBoons.GetDodgeSpMultiplier();
+			return chamovestat < 50 && chamovestat >= 0 && sp >= cost;
+		}
 	}
 
 	public bool CanGamepadCharge
@@ -411,11 +415,13 @@ public class Cha_Control : MonoBehaviour
 	private void OnEnable()
 	{
 		VirtualGamepad.RegisterHero(this);
+		CombatEnhancements.RegisterHero(this);
 	}
 
 	private void OnDisable()
 	{
 		VirtualGamepad.UnregisterHero(this);
+		CombatEnhancements.UnregisterHero(this);
 	}
 
 	/// <summary>
@@ -480,7 +486,20 @@ public class Cha_Control : MonoBehaviour
 		{
 			return;
 		}
-		if (script_ui.CallGeneral(0))
+		bool switched;
+		if (CombatEnhancements.IsInAssistCounterWindow)
+		{
+			switched = script_ui.CallGeneralAssistCounter();
+			if (switched)
+			{
+				Invincibility(1.2f);
+			}
+		}
+		else
+		{
+			switched = script_ui.CallGeneral(0);
+		}
+		if (switched)
 		{
 			mycollider.enabled = false;
 			CancelAtk();
@@ -579,6 +598,7 @@ public class Cha_Control : MonoBehaviour
 		Crypto.Save_int_key(SaveKeys.EquippedWeaponGradeAndSpecial, gradeAndSpecial);
 
 		myaudio.PlayOneShot(snd_skillstart);
+		CombatEnhancements.NotifyWeaponSwapped();
 		string wpName = (lang == 1) ? nextWeapon.nameZh : nextWeapon.nameEn;
 		string kindLabel = CombatEnhancements.GetWeaponKindLabel(weapon_kind, lang);
 		string enhStr = (nextWeapon.enhanceBonus > 0) ? (" +" + nextWeapon.enhanceBonus) : string.Empty;
@@ -587,6 +607,49 @@ public class Cha_Control : MonoBehaviour
 			new Color(0.55f, 0.92f, 1.0f, 1f),
 			1.4f
 		);
+	}
+
+	/// <summary>按最大生命比例回复主角生命（供战魂赐福嗜血/连击回血调用）。</summary>
+	public void HealPercent(float ratio)
+	{
+		if (!life || ratio <= 0f)
+		{
+			return;
+		}
+		int healAmount = Mathf.Max(1, Mathf.RoundToInt(cha_maxhp * ratio));
+		cha_hp = Mathf.Min(cha_maxhp, cha_hp + healAmount);
+		if (!general)
+		{
+			hp = cha_hp;
+			if (script_ui != null)
+			{
+				script_ui.StatUpdate_hp(hp, maxhp);
+			}
+		}
+	}
+
+	/// <summary>立即应用所选战魂赐福的即时属性增益（如不动如山增血、踏风疾行增速）。</summary>
+	public void ApplyBoonImmediateEffect(RogueliteBoons.BoonId boonId)
+	{
+		if (boonId == RogueliteBoons.BoonId.IronWill)
+		{
+			int bonusHp = Mathf.Max(15, Mathf.RoundToInt(cha_maxhp * 0.18f));
+			cha_maxhp += bonusHp;
+			cha_hp = Mathf.Min(cha_maxhp, cha_hp + bonusHp);
+			if (!general)
+			{
+				maxhp = cha_maxhp;
+				hp = cha_hp;
+				if (script_ui != null)
+				{
+					script_ui.StatUpdate_hp(hp, maxhp);
+				}
+			}
+		}
+		else if (boonId == RogueliteBoons.BoonId.WindStep)
+		{
+			MoveSpeedUp(Mathf.Min(0.72f, movespeed_origin * 1.15f));
+		}
 	}
 
 	/// <summary>名将连战波次间为主角恢复生命、SP 与少量魂石。</summary>
@@ -653,7 +716,35 @@ public class Cha_Control : MonoBehaviour
 		float joyMag = joy.magnitude;
 		Vector3 joyWorldDir = (joyMag >= 0.12f) ? new Vector3(joy.x, 0f, joy.y).normalized : Vector3.zero;
 
-		if (VirtualGamepad.ConsumeDodge() && chamovestat < 50 && chamovestat >= 0 && !(sp < weaponweight * 2f))
+		// 150ms 输入缓冲消费：在动作收招或技能间隙无缝触发已缓冲的技能/切将/切武器
+		if (chamovestat < 50 && chamovestat >= 0)
+		{
+			int bufferedSkill;
+			if (VirtualGamepad.ConsumeBufferedSkill(out bufferedSkill))
+			{
+				TriggerDesktopSkill(bufferedSkill);
+				if (chamovestat >= 100)
+				{
+					return;
+				}
+			}
+			if (VirtualGamepad.ConsumeBufferedAllySwitch())
+			{
+				TriggerDesktopGeneralSwitch();
+				if (chamovestat >= 100)
+				{
+					return;
+				}
+			}
+			if (VirtualGamepad.ConsumeBufferedWeaponSwap())
+			{
+				TriggerDesktopWeaponSwap();
+			}
+		}
+
+		// 闪避动画取消后摇 + 150ms 输入缓冲（支持取消普攻与 EX 蓄力）
+		float dodgeSpCost = weaponweight * 2f * RogueliteBoons.GetDodgeSpMultiplier();
+		if (chamovestat < 50 && chamovestat >= 0 && sp >= dodgeSpCost && VirtualGamepad.ConsumeDodge())
 		{
 			Vector3 dodgeDir = (joyWorldDir != Vector3.zero) ? joyWorldDir : mytransform.forward;
 			dodgeDir.y = 0f;
@@ -666,7 +757,7 @@ public class Cha_Control : MonoBehaviour
 			mytransform.rotation = Quaternion.LookRotation(directionVector);
 			speedfactor = 6.5f;
 			myrigidbody.mass = 2f;
-			Spcharge((0f - weaponweight) * 2f);
+			Spcharge(0f - dodgeSpCost);
 			CancelAtk();
 			ResetPower();
 			myaudio.clip = snd_dodge;
@@ -681,7 +772,7 @@ public class Cha_Control : MonoBehaviour
 			return;
 		}
 
-		if (VirtualGamepad.ConsumeGrab() && chamovestat < 19 && !general && !grabstart && !(sp < 50f))
+		if (chamovestat < 19 && !general && !grabstart && sp >= 50f && VirtualGamepad.ConsumeGrab())
 		{
 			Vector3 grabDir = (joyWorldDir != Vector3.zero) ? joyWorldDir : mytransform.forward;
 			grabDir.y = 0f;
@@ -1680,14 +1771,15 @@ public class Cha_Control : MonoBehaviour
 		mycollider.center = collider_fly;
 	}
 
-	/// <summary>在最小与最大攻击力间随机生成本次攻击伤害；允许暴击时按暴击率取满攻击并显示暴击飘字。</summary>
+	/// <summary>在最小与最大攻击力间随机生成本次攻击伤害；允许暴击时按暴击率（含战魂赐福加成）取满攻击并显示暴击飘字。</summary>
 	public void RndAtk(bool _critical)
 	{
 		atk = Random.Range(minatk, maxatk + 1);
-		if (_critical && critical >= Random.Range(0, 100))
+		int effectiveCrit = Mathf.Min(100, critical + RogueliteBoons.GetBonusCritChance(CombatEnhancements.IsPerfectDodgeBuffActive));
+		if (_critical && effectiveCrit >= Random.Range(0, 100))
 		{
 			script_txtef.TxtEfOn(2);
-			atk = maxatk;
+			atk = Mathf.Max(maxatk, Mathf.RoundToInt(maxatk * 1.25f));
 		}
 	}
 
@@ -2424,6 +2516,11 @@ public class Cha_Control : MonoBehaviour
 	public void SkillStart()
 	{
 		skill_ing = true;
+		float spRefund = RogueliteBoons.GetSkillCastSpRefund();
+		if (spRefund > 0f)
+		{
+			Spcharge(spRefund);
+		}
 		myaudio.PlayOneShot(snd_skillstart);
 		if (!general)
 		{
@@ -2450,7 +2547,7 @@ public class Cha_Control : MonoBehaviour
 			return;
 		}
 		int evasionRoll = Random.Range(0, 100);
-		damage = (int)_damageVector.y;
+		damage = Mathf.Max(1, Mathf.RoundToInt(_damageVector.y * RogueliteBoons.GetDamageTakenMultiplier()));
 		_damageVector[1] = 0f;
 		if (evasion >= evasionRoll && chamovestat >= 0)
 		{

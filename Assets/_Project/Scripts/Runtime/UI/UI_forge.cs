@@ -279,6 +279,10 @@ public class UI_forge : MonoBehaviour
 
 	private int equipped_armor_def;
 
+	private string reforgeNotice = string.Empty;
+
+	private float reforgeNoticeUntil;
+
 	/// <summary>
 	/// 缓存当前穿戴武器与防具的数值，用于铁匠铺浏览其他装备时显示绿/红属性差值对比。
 	/// </summary>
@@ -1181,6 +1185,40 @@ public class UI_forge : MonoBehaviour
 							}
 						}
 					}
+					bool canReforgeWeapon = (selectweapon >= 0 && selectweapon < 6 && weapon_seed[selectweapon] > 0)
+						|| (selectweapon >= 6 && selectweapon - 6 < unlock_weapon.Length && unlock_weapon[selectweapon - 6] > 0);
+					if (canReforgeWeapon)
+					{
+						if (GUI.Button(Crypto.Rect2(190f, 198f, 64f, 32f), (language == 1) ? "重铸" : "Reforge", bt_yesno))
+						{
+							if (sound_UI != null)
+							{
+								script_soundUI.SoundOn(0);
+							}
+							if (tutorial == 3)
+							{
+								confirm = 8;
+								Delay(1f);
+							}
+							else
+							{
+								int reforgeCost = SinglePlayerBalance.GetReforgeCoinCost(selweapon_index);
+								if (coin >= reforgeCost)
+								{
+									confirm = 13;
+								}
+								else
+								{
+									confirm = 3;
+									Delay(1f);
+								}
+							}
+						}
+					}
+					if (!string.IsNullOrEmpty(reforgeNotice) && Time.realtimeSinceStartup < reforgeNoticeUntil)
+					{
+						GUI.Box(Crypto.Rect2(184f, 36f, 256f, 22f), reforgeNotice);
+					}
 					// subkind = 0 显示普通背包 6 格，subkind > 0 显示可横向拖拽的 10 把特殊武器
 					if (subkind == 0)
 					{
@@ -1795,12 +1833,8 @@ public class UI_forge : MonoBehaviour
 				confirm = 0;
 			}
 		}
-		else
+		else if (confirm == 12)
 		{
-			if (confirm != 12)
-			{
-				return;
-			}
 			GUI.DrawTexture(Crypto.Rect2(112f, 90f, 256f, 128f), pop_blank2);
 			GUI.Label(Crypto.Rect2(112f, 120f, 256f, 14f), Language.intxt[language, 12], "txt12_0");
 			GUI.DrawTexture(Crypto.Rect2(200f, 148f, 16f, 16f), icon_coin);
@@ -1819,6 +1853,67 @@ public class UI_forge : MonoBehaviour
 				selectequip = cur_equip;
 				SetUpArmor(costume_seed[cur_equip]);
 				script_costume.Costume(selequip_index);
+			}
+			else if (GUI.Button(Crypto.Rect2(240f, 180f, 64f, 32f), Language.intxt[language, 2], bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(1);
+				}
+				confirm = 0;
+			}
+		}
+		else if (confirm == 13)
+		{
+			int reforgeCost = SinglePlayerBalance.GetReforgeCoinCost(selweapon_index);
+			GUI.DrawTexture(Crypto.Rect2(112f, 90f, 256f, 128f), pop_blank2);
+			GUI.Label(Crypto.Rect2(120f, 98f, 240f, 16f), (language == 1) ? "重铸武器特殊词条" : "Reforge Weapon Affix", "txt12_0");
+			string curAffixLabel = (selweapon_grade > 1)
+				? script_name.txt_cos[language, selweapon_special_txt]
+				: ((language == 1) ? "无词条(1星将觉醒为2星)" : "None (1-Star -> 2-Star)");
+			GUI.Label(Crypto.Rect2(120f, 118f, 240f, 24f), ((language == 1) ? "当前：" : "Current: ") + curAffixLabel, "txt12_b");
+			GUI.DrawTexture(Crypto.Rect2(194f, 148f, 16f, 16f), icon_coin);
+			GUI.Label(Crypto.Rect2(216f, 148f, 64f, 16f), reforgeCost.ToString(), "txt12_b");
+			if (GUI.Button(Crypto.Rect2(170f, 180f, 64f, 32f), Language.intxt[language, 1], bt_yesno))
+			{
+				if (coin >= reforgeCost && Crypto.Property_change(-reforgeCost, false))
+				{
+					coin -= reforgeCost;
+					int newSeed = SinglePlayerBalance.ReforgeWeaponAffixSeed(weapon_seed[selectweapon]);
+					weapon_seed[selectweapon] = newSeed;
+					PlayerPrefsX.SetIntArray(SaveKeys.WeaponSeeds, weapon_seed);
+					if (selectweapon >= 0 && selectweapon < 6)
+					{
+						weapon_grade[selectweapon] = (short)(newSeed % 100000 / 10000);
+					}
+					SetUpWeapon(weapon_seed[selectweapon]);
+					if (selectweapon == cur_weapon)
+					{
+						Crypto.Save_int_key(SaveKeys.EquippedWeaponMaxAtk, selweapon_maxatk);
+						Crypto.Save_int_key(SaveKeys.EquippedWeaponMinAtk, selweapon_minatk);
+						int saveGrade = (selectweapon >= 6) ? selweapon_grade : Mathf.Min(selweapon_grade, 3);
+						Crypto.Save_int_key(SaveKeys.EquippedWeaponGradeAndSpecial, saveGrade * 10 + selweapon_special);
+						RefreshEquippedComparisonCache();
+					}
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					AudioSource anvilSfx = base.GetComponent<AudioSource>();
+					if (anvilSfx != null)
+					{
+						anvilSfx.Play();
+					}
+					string newAffixName = script_name.txt_cos[language, selweapon_special_txt];
+					reforgeNotice = (language == 1) ? ("重铸成功：" + newAffixName) : ("Reforged: " + newAffixName);
+					reforgeNoticeUntil = Time.realtimeSinceStartup + 2.4f;
+					confirm = 0;
+				}
+				else
+				{
+					confirm = 3;
+					Delay(1f);
+				}
 			}
 			else if (GUI.Button(Crypto.Rect2(240f, 180f, 64f, 32f), Language.intxt[language, 2], bt_yesno))
 			{

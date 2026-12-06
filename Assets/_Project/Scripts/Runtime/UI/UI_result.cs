@@ -121,6 +121,16 @@ public class UI_result : MonoBehaviour
 
 	private string milestoneSummaryText = string.Empty;
 
+	private CombatEnhancements.RunStats runStats;
+
+	private static Texture2D highlightsPixelTex;
+
+	private GUIStyle highlightsTitleStyle;
+
+	private GUIStyle highlightsRowStyle;
+
+	private GUIStyle highlightsBoonStyle;
+
 	/// <summary>
 	/// 解码本场通关结果与三星任务标记，与历史通关评定合并写回存档，并按关卡类型清理不适用的宠物展示对象。
 	/// </summary>
@@ -211,6 +221,7 @@ public class UI_result : MonoBehaviour
 	private void Start()
 	{
 		language = PlayerPrefs.GetInt("language");
+		runStats = CombatEnhancements.LastRunStats;
 		base.GetComponent<AudioSource>().volume = PlayerPrefs.GetFloat("vol_bgm");
 		AudioListener.volume = PlayerPrefs.GetFloat("vol_master");
 		dropcoin = Crypto.Load_int_key("dropcoin");
@@ -571,6 +582,7 @@ public class UI_result : MonoBehaviour
 		{
 			GUI.Box(Crypto.Rect2(10f, 294f, 304f, 22f), milestoneSummaryText);
 		}
+		DrawBattleHighlightsCard();
 		if (b_openshop)
 		{
 			GUI.DrawTexture(Crypto.Rect2(112f, 0f, 256f, 32f), bg_asset);
@@ -676,5 +688,99 @@ public class UI_result : MonoBehaviour
 			GUI.DrawTexture(Crypto.Rect2(198 - icon_pluspos, 256f, 128f, 64f), bg_speech2);
 			GUI.Label(Crypto.Rect2(206 - icon_pluspos, 264f, 112f, 32f), Language.intxt[language, 301], "txt12_0");
 		}
+	}
+
+	private static string FormatCompactDamage(int dmg)
+	{
+		if (dmg >= 1000000)
+		{
+			return (dmg / 1000000f).ToString("F2") + "M";
+		}
+		if (dmg >= 10000)
+		{
+			return (dmg / 1000f).ToString("F1") + "K";
+		}
+		return dmg.ToString();
+	}
+
+	private void DrawBattleHighlightsCard()
+	{
+		if (!runStats.hasData)
+		{
+			return;
+		}
+		if (highlightsPixelTex == null)
+		{
+			highlightsPixelTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+			highlightsPixelTex.SetPixel(0, 0, Color.white);
+			highlightsPixelTex.Apply();
+		}
+		if (highlightsTitleStyle == null)
+		{
+			highlightsTitleStyle = new GUIStyle(GUI.skin.label);
+			highlightsTitleStyle.alignment = TextAnchor.MiddleLeft;
+			highlightsTitleStyle.fontSize = 18;
+			highlightsTitleStyle.fontStyle = FontStyle.Bold;
+			highlightsTitleStyle.normal.textColor = new Color(1f, 0.88f, 0.42f, 1f);
+		}
+		if (highlightsRowStyle == null)
+		{
+			highlightsRowStyle = new GUIStyle(GUI.skin.label);
+			highlightsRowStyle.alignment = TextAnchor.MiddleLeft;
+			highlightsRowStyle.fontSize = 15;
+			highlightsRowStyle.normal.textColor = new Color(0.94f, 0.96f, 1f, 0.96f);
+		}
+		if (highlightsBoonStyle == null)
+		{
+			highlightsBoonStyle = new GUIStyle(GUI.skin.label);
+			highlightsBoonStyle.alignment = TextAnchor.UpperLeft;
+			highlightsBoonStyle.fontSize = 14;
+			highlightsBoonStyle.wordWrap = true;
+			highlightsBoonStyle.normal.textColor = new Color(0.76f, 0.92f, 1f, 0.95f);
+		}
+
+		bool hasBoons = runStats.boonStacks > 0;
+		float cardH = hasBoons ? 132f : 102f;
+		Rect cardRect = Crypto.Rect2(8f, 36f, 166f, cardH);
+
+		Color prev = GUI.color;
+		GUI.color = new Color(0.05f, 0.06f, 0.10f, 0.78f);
+		GUI.DrawTexture(cardRect, highlightsPixelTex);
+		GUI.color = new Color(1f, 0.80f, 0.28f, 0.90f);
+		GUI.DrawTexture(new Rect(cardRect.x, cardRect.y, cardRect.width, 3f), highlightsPixelTex);
+		GUI.color = new Color(1f, 0.82f, 0.36f, 0.30f);
+		GUI.DrawTexture(new Rect(cardRect.x, cardRect.y + cardRect.height - 2f, cardRect.width, 2f), highlightsPixelTex);
+		GUI.color = Color.white;
+
+		string rank = CombatEnhancements.GetComboRank(runStats.maxCombo);
+		string rankTag = string.IsNullOrEmpty(rank) ? string.Empty : (" [" + rank + "]");
+		string title = (language == 1) ? "本局高光战报" : "Battle Highlights";
+		string line1 = (language == 1)
+			? ("最高连击 " + runStats.maxCombo + rankTag + "  斩敌 " + runStats.enemiesDefeated)
+			: ("Max Combo " + runStats.maxCombo + rankTag + "  KOs " + runStats.enemiesDefeated);
+		string line2 = (language == 1)
+			? ("极限闪避 " + runStats.perfectDodges + "  援护反击 " + runStats.assistCounters)
+			: ("Perfect Dodge " + runStats.perfectDodges + "  Assist " + runStats.assistCounters);
+		string line3 = (language == 1)
+			? ("Boss破防 " + runStats.bossBreaks + "  切刃换武 " + runStats.weaponSwaps)
+			: ("Boss Break " + runStats.bossBreaks + "  Swaps " + runStats.weaponSwaps);
+		string line4 = (language == 1)
+			? ("总计伤害 " + FormatCompactDamage(runStats.totalDamage))
+			: ("Total Damage " + FormatCompactDamage(runStats.totalDamage));
+
+		GUI.Label(Crypto.Rect2(14f, 40f, 154f, 16f), title, highlightsTitleStyle);
+		GUI.Label(Crypto.Rect2(14f, 58f, 154f, 15f), line1, highlightsRowStyle);
+		GUI.Label(Crypto.Rect2(14f, 74f, 154f, 15f), line2, highlightsRowStyle);
+		GUI.Label(Crypto.Rect2(14f, 90f, 154f, 15f), line3, highlightsRowStyle);
+		GUI.Label(Crypto.Rect2(14f, 106f, 154f, 15f), line4, highlightsRowStyle);
+		if (hasBoons)
+		{
+			string summary = (language == 1) ? runStats.boonSummaryZh : runStats.boonSummaryEn;
+			string boonLine = (language == 1)
+				? ("赐福(" + runStats.boonStacks + "): " + summary)
+				: ("Boons(" + runStats.boonStacks + "): " + summary);
+			GUI.Label(Crypto.Rect2(14f, 124f, 154f, 40f), boonLine, highlightsBoonStyle);
+		}
+		GUI.color = prev;
 	}
 }

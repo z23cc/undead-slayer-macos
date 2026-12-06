@@ -157,6 +157,14 @@ public class AI_Boss01 : MonoBehaviour
 
 	private bossmonster enemy;
 
+	private float poiseMax = 100f;
+
+	private float currentPoise = 100f;
+
+	private bool isBroken;
+
+	private float breakTimeRemaining;
+
 	public int CurrentHp
 	{
 		get { return hp; }
@@ -182,9 +190,57 @@ public class AI_Boss01 : MonoBehaviour
 		get { return enemykind == 0; }
 	}
 
+	public float PoiseRatio
+	{
+		get { return (poiseMax > 0.01f) ? Mathf.Clamp01(currentPoise / poiseMax) : 0f; }
+	}
+
+	public bool IsBroken
+	{
+		get { return isBroken; }
+	}
+
+	public float BreakTimeRemaining
+	{
+		get { return breakTimeRemaining; }
+	}
+
 	private void OnDestroy()
 	{
 		CombatEnhancements.UnregisterBoss(this);
+		CombatTelegraphAndFlash.HideTelegraph(mytransform);
+	}
+
+	/// <summary>
+	/// 削减 Boss 架势/韧性槽；清零时立刻触发「破防！BREAK」（强制倒地 + 5 秒 1.5x 易伤窗口）。
+	/// </summary>
+	public void ApplyPoiseDamage(float amount)
+	{
+		if (!life || isBroken || amount <= 0f)
+		{
+			return;
+		}
+		currentPoise = Mathf.Max(0f, currentPoise - amount);
+		if (currentPoise <= 0f)
+		{
+			isBroken = true;
+			breakTimeRemaining = 5.0f;
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
+			myanimation.Stop();
+			myanimation.Play("b_down");
+			if ((bool)clone_weapon[currentAtk])
+			{
+				clone_weapon[currentAtk].gameObject.SetActive(false);
+				clone_weapon[currentAtk].position = Vector3.one * 8f;
+			}
+			if (ef_secondweapon != null)
+			{
+				ef_secondweapon.gameObject.SetActive(false);
+			}
+			myaudio.clip = snd_scream;
+			myaudio.Play();
+			CombatEnhancements.NotifyBossBroken();
+		}
 	}
 
 	/// <summary>
@@ -288,6 +344,10 @@ public class AI_Boss01 : MonoBehaviour
 			InvokeRepeating("SetDir", 0.1f, 0.5f);
 		}
 		target = cha1;
+		poiseMax = (100f + enemykind * 6f) * (EndgameModes.ShuraEnabled ? 1.25f : 1f);
+		currentPoise = poiseMax;
+		isBroken = false;
+		breakTimeRemaining = 0f;
 		CombatEnhancements.RegisterBoss(this);
 	}
 
@@ -456,7 +516,32 @@ public class AI_Boss01 : MonoBehaviour
 		{
 			staggerSegmentIndex--;
 		}
+		// 结算破防 1.5x 易伤 + 战魂赐福伤害倍率 + 天雷引追加雷击
+		float boonMul = RogueliteBoons.GetOutgoingDamageMultiplier(
+			hp < maxhp * 0.4f,
+			isBroken,
+			CombatEnhancements.ComboCount,
+			CombatEnhancements.IsPerfectDodgeBuffActive,
+			CombatEnhancements.IsSwiftSwapBuffActive
+		);
+		float breakMul = isBroken ? 1.5f : 1f;
+		damage = Mathf.Max(1f, damage * boonMul * breakMul);
+		bool isHeavyOrSkillHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 23 || hitLayer == 26);
+		int thunderBonus = RogueliteBoons.TryTriggerThunderBonusDamage((int)damage, isHeavyOrSkillHit);
+		if (thunderBonus > 0)
+		{
+			damage += thunderBonus;
+		}
+
 		hp -= (short)damage;
+		CombatTelegraphAndFlash.TriggerHitFlash(monrender, 0.06f);
+		float basePoiseDmg = (hitLayer == 21) ? 22f : ((hitLayer == 22 || hitLayer == 23 || hitLayer == 26) ? 18f : 6f);
+		if (CombatEnhancements.IsPerfectDodgeBuffActive)
+		{
+			basePoiseDmg *= 1.4f;
+		}
+		ApplyPoiseDamage(basePoiseDmg * RogueliteBoons.GetPoiseDamageMultiplier(CombatEnhancements.IsSwiftSwapBuffActive));
+
 		bool isHeavyBossHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 26 || hp < staggerHpStep * staggerSegmentIndex);
 		CombatEnhancements.RegisterHit((int)damage, isHeavyBossHit, true, hp <= 0);
 		script_monEf.SetDamageNum(mytransform.position, (short)damage, attackdir);
@@ -547,6 +632,7 @@ public class AI_Boss01 : MonoBehaviour
 	public void Dead(int _kind)
 	{
 		CombatEnhancements.UnregisterBoss(this);
+		CombatTelegraphAndFlash.HideTelegraph(mytransform);
 		monmovestat = -4;
 		life = false;
 		script_hpbar.FreeSelect();
@@ -739,27 +825,52 @@ public class AI_Boss01 : MonoBehaviour
 	{
 		if (!life)
 		{
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			return;
+		}
+		if (isBroken)
+		{
+			breakTimeRemaining -= Time.deltaTime;
+			if (breakTimeRemaining <= 0f)
+			{
+				isBroken = false;
+				breakTimeRemaining = 0f;
+				currentPoise = poiseMax;
+			}
 		}
 		behaviour_delay -= Time.deltaTime;
 		if (myanimation.IsPlaying("trans"))
 		{
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			return;
 		}
 		if (myanimation.IsPlaying("b_down"))
 		{
 			// 倒地硬直状态
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			monmovestat = -1;
 		}
 		else if (myanimation.IsPlaying("b_attack1") || myanimation.IsPlaying("b_attack2") || myanimation.IsPlaying("b_attack3"))
 		{
-			// 攻击前摇阶段（monmovestat = 11）：转向目标、按配置关闭碰撞体（跳攻）及延时前移
+			// 攻击前摇阶段（monmovestat = 11）：转向目标、按配置关闭碰撞体（跳攻）及延时前移，并在地面投射红色攻击预警
 			impact = false;
 			if (directionVector != Vector3.zero)
 			{
 				lookrotation = Quaternion.LookRotation(directionVector);
 			}
 			mytransform.rotation = Quaternion.Lerp(mytransform.rotation, lookrotation, Time.deltaTime * turnspeed);
+			string windupClip = (currentAtk == 0) ? "b_attack1" : ((currentAtk == 1) ? "b_attack2" : "b_attack3");
+			AnimationState windupState = myanimation[windupClip];
+			float windupProgress = (windupState != null) ? Mathf.Clamp01(windupState.normalizedTime) : 0.5f;
+			float curRange = (currentAtk == 0) ? firerange1 : ((currentAtk == 1) ? firerange2 : firerange3);
+			if (dash[currentAtk] > 0)
+			{
+				CombatTelegraphAndFlash.UpdateLaneTelegraph(mytransform, mytransform.position, mytransform.forward, 0.42f, Mathf.Max(0.85f, curRange * 1.9f), windupProgress);
+			}
+			else
+			{
+				CombatTelegraphAndFlash.UpdateCircleTelegraph(mytransform, mytransform.position + mytransform.forward * (curRange * 0.28f), Mathf.Max(0.32f, curRange * 0.85f), windupProgress, true);
+			}
 			if (monmovestat != 11)
 			{
 				if (collideroff[currentAtk] && !jump)
@@ -787,7 +898,8 @@ public class AI_Boss01 : MonoBehaviour
 		}
 		else if (myanimation.IsPlaying("b_attack1_i") || myanimation.IsPlaying("b_attack2_i") || myanimation.IsPlaying("b_attack3_i"))
 		{
-			// 攻击出手/判定阶段（monmovestat = 12）：首帧施加前冲力并生成或复用武器伤害特效
+			// 攻击出手/判定阶段（monmovestat = 12）：首帧关闭预警并施加前冲力、生成或复用武器伤害特效
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			monmovestat = 12;
 			if (!impact)
 			{
@@ -828,6 +940,7 @@ public class AI_Boss01 : MonoBehaviour
 		}
 		else if (myanimation.IsPlaying("b_move"))
 		{
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			attackstart = false;
 			monmovestat = 1;
 			mytransform.position += directionVector * Time.deltaTime * runspeed;

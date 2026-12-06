@@ -26,15 +26,25 @@ public static class VirtualGamepad
 
 	private static Cha_Control_ride_horse activeHorse;
 
+	private const float InputBufferWindowSec = 0.16f;
+
 	private static Vector2 moveVector;
 
-	private static bool dodgePending;
+	private static float dodgeBufferUntil = -10f;
 
-	private static bool grabPending;
+	private static float grabBufferUntil = -10f;
 
-	private static bool jumpPending;
+	private static float jumpBufferUntil = -10f;
 
-	private static bool exQteTapPending;
+	private static float exQteBufferUntil = -10f;
+
+	private static int bufferedSkillSlot = -1;
+
+	private static float skillBufferUntil = -10f;
+
+	private static float allySwitchBufferUntil = -10f;
+
+	private static float weaponSwapBufferUntil = -10f;
 
 	private static bool chargeHeld;
 
@@ -67,7 +77,7 @@ public static class VirtualGamepad
 	{
 		get
 		{
-			if (!GamepadModeEnabled || Time.timeScale <= 0.01f)
+			if (!GamepadModeEnabled || Time.timeScale <= 0.01f || RogueliteBoons.IsDraftOpen)
 			{
 				return false;
 			}
@@ -165,41 +175,84 @@ public static class VirtualGamepad
 		}
 	}
 
-	public static bool ConsumeDodge()
+	public static void BufferDodge(float customNow = -1f)
 	{
-		if (dodgePending)
+		float now = (customNow >= 0f) ? customNow : Time.unscaledTime;
+		dodgeBufferUntil = now + InputBufferWindowSec;
+	}
+
+	public static bool ConsumeDodge(float customNow = -1f)
+	{
+		float now = (customNow >= 0f) ? customNow : Time.unscaledTime;
+		if (now <= dodgeBufferUntil)
 		{
-			dodgePending = false;
+			dodgeBufferUntil = -10f;
 			return true;
 		}
 		return false;
 	}
 
-	public static bool ConsumeGrab()
+	public static bool ConsumeGrab(float customNow = -1f)
 	{
-		if (grabPending)
+		float now = (customNow >= 0f) ? customNow : Time.unscaledTime;
+		if (now <= grabBufferUntil)
 		{
-			grabPending = false;
+			grabBufferUntil = -10f;
 			return true;
 		}
 		return false;
 	}
 
-	public static bool ConsumeJump()
+	public static bool ConsumeJump(float customNow = -1f)
 	{
-		if (jumpPending)
+		float now = (customNow >= 0f) ? customNow : Time.unscaledTime;
+		if (now <= jumpBufferUntil)
 		{
-			jumpPending = false;
+			jumpBufferUntil = -10f;
 			return true;
 		}
 		return false;
 	}
 
-	public static bool ConsumeExQteTap()
+	public static bool ConsumeExQteTap(float customNow = -1f)
 	{
-		if (exQteTapPending)
+		float now = (customNow >= 0f) ? customNow : Time.unscaledTime;
+		if (now <= exQteBufferUntil)
 		{
-			exQteTapPending = false;
+			exQteBufferUntil = -10f;
+			return true;
+		}
+		return false;
+	}
+
+	public static bool ConsumeBufferedSkill(out int slotIndex)
+	{
+		if (bufferedSkillSlot >= 0 && Time.unscaledTime <= skillBufferUntil)
+		{
+			slotIndex = bufferedSkillSlot;
+			bufferedSkillSlot = -1;
+			skillBufferUntil = -10f;
+			return true;
+		}
+		slotIndex = -1;
+		return false;
+	}
+
+	public static bool ConsumeBufferedAllySwitch()
+	{
+		if (Time.unscaledTime <= allySwitchBufferUntil)
+		{
+			allySwitchBufferUntil = -10f;
+			return true;
+		}
+		return false;
+	}
+
+	public static bool ConsumeBufferedWeaponSwap()
+	{
+		if (Time.unscaledTime <= weaponSwapBufferUntil)
+		{
+			weaponSwapBufferUntil = -10f;
 			return true;
 		}
 		return false;
@@ -208,10 +261,14 @@ public static class VirtualGamepad
 	public static void ResetInputs()
 	{
 		moveVector = Vector2.zero;
-		dodgePending = false;
-		grabPending = false;
-		jumpPending = false;
-		exQteTapPending = false;
+		dodgeBufferUntil = -10f;
+		grabBufferUntil = -10f;
+		jumpBufferUntil = -10f;
+		exQteBufferUntil = -10f;
+		bufferedSkillSlot = -1;
+		skillBufferUntil = -10f;
+		allySwitchBufferUntil = -10f;
+		weaponSwapBufferUntil = -10f;
 		chargeHeld = false;
 		prevChargeHeld = false;
 		chargeJustReleased = false;
@@ -296,28 +353,31 @@ public static class VirtualGamepad
 				&& (activeHero == null || !activeHero.isActiveAndEnabled || !activeHero.IsGamepadControllable);
 
 			prevChargeHeld = chargeHeld;
-			dodgePending = false;
-			grabPending = false;
-			jumpPending = false;
-			exQteTapPending = false;
+			float now = Time.unscaledTime;
+
+			// M 键随时切换左下角极简战场雷达
+			if (Input.GetKeyDown(KeyCode.M))
+			{
+				CombatEnhancements.ToggleRadar();
+			}
 
 			// 鼠标右键快捷闪避/跳马，左键点击 3D HUD 图标（技能/副将/宠物/暂停）或触发 EX QTE
 			if (Input.GetMouseButtonDown(1))
 			{
 				if (isRideMode)
 				{
-					jumpPending = true;
+					jumpBufferUntil = now + InputBufferWindowSec;
 				}
 				else
 				{
-					dodgePending = true;
+					dodgeBufferUntil = now + InputBufferWindowSec;
 				}
 			}
 			if (Input.GetMouseButtonDown(0) && !isRideMode && activeHero != null)
 			{
 				if (!activeHero.TryTriggerHudIconAt(Input.mousePosition) && activeHero.IsExQteActive)
 				{
-					exQteTapPending = true;
+					exQteBufferUntil = now + InputBufferWindowSec;
 				}
 			}
 
@@ -353,7 +413,7 @@ public static class VirtualGamepad
 			{
 				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.JoystickButton0))
 				{
-					jumpPending = true;
+					jumpBufferUntil = now + InputBufferWindowSec;
 				}
 			}
 			else
@@ -362,11 +422,11 @@ public static class VirtualGamepad
 				if (lbHeld && activeHero != null)
 				{
 					// 实体手柄技能组合键：按住 LB + A/B/X/Y/RB 施放技能 1~5，LB + Back/L3/R3 召唤飞鹰宠物技
-					if (Input.GetKeyDown(KeyCode.JoystickButton0)) activeHero.TriggerDesktopSkill(0);
-					else if (Input.GetKeyDown(KeyCode.JoystickButton1)) activeHero.TriggerDesktopSkill(1);
-					else if (Input.GetKeyDown(KeyCode.JoystickButton2)) activeHero.TriggerDesktopSkill(2);
-					else if (Input.GetKeyDown(KeyCode.JoystickButton3)) activeHero.TriggerDesktopSkill(3);
-					else if (Input.GetKeyDown(KeyCode.JoystickButton5)) activeHero.TriggerDesktopSkill(4);
+					if (Input.GetKeyDown(KeyCode.JoystickButton0)) { bufferedSkillSlot = 0; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyCode.JoystickButton1)) { bufferedSkillSlot = 1; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyCode.JoystickButton2)) { bufferedSkillSlot = 2; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyCode.JoystickButton3)) { bufferedSkillSlot = 3; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyCode.JoystickButton5)) { bufferedSkillSlot = 4; skillBufferUntil = now + InputBufferWindowSec; }
 					else if (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8) || Input.GetKeyDown(KeyCode.JoystickButton9))
 					{
 						activeHero.TriggerDesktopPet(1);
@@ -376,7 +436,7 @@ public static class VirtualGamepad
 				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift)
 					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton5))))
 				{
-					dodgePending = true;
+					dodgeBufferUntil = now + InputBufferWindowSec;
 				}
 				if (Input.GetKey(chargeKey) || (!lbHeld && Input.GetKey(KeyCode.JoystickButton0)))
 				{
@@ -386,24 +446,24 @@ public static class VirtualGamepad
 				{
 					if (activeHero != null && activeHero.IsExQteActive)
 					{
-						exQteTapPending = true;
+						exQteBufferUntil = now + InputBufferWindowSec;
 					}
 				}
 				if (Input.GetKeyDown(grabKey) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.L)
 					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton2) || Input.GetKeyDown(KeyCode.JoystickButton3))))
 				{
-					grabPending = true;
+					grabBufferUntil = now + InputBufferWindowSec;
 				}
 				if (activeHero != null)
 				{
-					if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill1)) || Input.GetKeyDown(KeyCode.Keypad1)) activeHero.TriggerDesktopSkill(0);
-					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill2)) || Input.GetKeyDown(KeyCode.Keypad2)) activeHero.TriggerDesktopSkill(1);
-					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill3)) || Input.GetKeyDown(KeyCode.Keypad3)) activeHero.TriggerDesktopSkill(2);
-					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill4)) || Input.GetKeyDown(KeyCode.Keypad4)) activeHero.TriggerDesktopSkill(3);
-					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill5)) || Input.GetKeyDown(KeyCode.Keypad5)) activeHero.TriggerDesktopSkill(4);
+					if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill1)) || Input.GetKeyDown(KeyCode.Keypad1)) { bufferedSkillSlot = 0; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill2)) || Input.GetKeyDown(KeyCode.Keypad2)) { bufferedSkillSlot = 1; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill3)) || Input.GetKeyDown(KeyCode.Keypad3)) { bufferedSkillSlot = 2; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill4)) || Input.GetKeyDown(KeyCode.Keypad4)) { bufferedSkillSlot = 3; skillBufferUntil = now + InputBufferWindowSec; }
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill5)) || Input.GetKeyDown(KeyCode.Keypad5)) { bufferedSkillSlot = 4; skillBufferUntil = now + InputBufferWindowSec; }
 					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly)) || (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8))))
 					{
-						activeHero.TriggerDesktopGeneralSwitch();
+						allySwitchBufferUntil = now + InputBufferWindowSec;
 					}
 					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.PetHorse)) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton9)))
 					{
@@ -415,7 +475,7 @@ public static class VirtualGamepad
 					}
 					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.SwapWeapon)))
 					{
-						activeHero.TriggerDesktopWeaponSwap();
+						weaponSwapBufferUntil = now + InputBufferWindowSec;
 					}
 				}
 			}
@@ -480,8 +540,8 @@ public static class VirtualGamepad
 			else
 			{
 				hintText = (lang == 1)
-					? ("移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力/追击  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武器  |  " + horseLabel + "/" + eagleLabel + " 战宠  |  H 隐藏")
-					: ("Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skills  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  " + horseLabel + "/" + eagleLabel + " Pet  |  H Hide");
+					? ("移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武器  |  M 雷达  |  H 隐藏")
+					: ("Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skill  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  M Map  |  H Hide");
 			}
 
 			float barH = Mathf.Clamp(h * 0.036f, 28f, 76f);

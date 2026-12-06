@@ -282,6 +282,39 @@ public class UI_Ingame : MonoBehaviour
 	}
 
 	/// <summary>
+	/// 极限援护切将（在极限闪避子弹时间窗口内按 Q）：免除 10 SP 消耗并立即触发破阵援护与 Boss 削韧。
+	/// </summary>
+	public bool CallGeneralAssistCounter()
+	{
+		if (cur_general < 0 || !script_cha.life || generaldead)
+		{
+			return false;
+		}
+		if (!general)
+		{
+			general = true;
+			script_icon.SkillIcon_Move(true);
+			script_icon.PetIcon_Move(true);
+			script_icon.GeneralSkillFillbox(true);
+		}
+		else
+		{
+			general = false;
+			script_icon.SkillIcon_Move(false);
+			script_icon.PetIcon_Move(false);
+			script_icon.GeneralSkillFillbox(false);
+		}
+		g_hp.localScale = -Vector3.one;
+		gauge_scalechange = true;
+		script_spawn.CallGeneral(general, chahp, chamaxhp);
+		// 传 _dead = 2 跳过 10 SP 扣除同时保持正常进场动作
+		script_cha.GeneralOnOff(general, 0);
+		script_cha.Spcharge(10f);
+		CombatEnhancements.NotifyAssistCounterTriggered();
+		return true;
+	}
+
+	/// <summary>
 	/// 切换主角与副将出战状态（消耗至少 10 SP），并同步移动技能/宠物图标与触发血条缩放动画。
 	/// </summary>
 	public bool CallGeneral(short _dead)
@@ -385,6 +418,7 @@ public class UI_Ingame : MonoBehaviour
 		script_spawn.GeneralHP();
 		if (_count == -1)
 		{
+			CombatEnhancements.SnapshotRunStatsForResult();
 			if (infinitymode)
 			{
 				Crypto.Save_int_key("stage_clear", -1000);
@@ -398,6 +432,7 @@ public class UI_Ingame : MonoBehaviour
 		}
 		else if (_count >= finalstage)
 		{
+			CombatEnhancements.SnapshotRunStatsForResult();
 			if (EndgameModes.BossRushActive || EndgameModes.BossRushVictoryPending)
 			{
 				Crypto.Save_int_key("stage_clear", 1001);
@@ -486,7 +521,19 @@ public class UI_Ingame : MonoBehaviour
 	/// </summary>
 	public IEnumerator WaveClear()
 	{
-		yield return new WaitForSeconds(2f);
+		yield return new WaitForSeconds(0.9f);
+		if (RogueliteBoons.TryOpenDraft())
+		{
+			while (RogueliteBoons.IsDraftOpen)
+			{
+				yield return null;
+			}
+			yield return new WaitForSeconds(0.5f);
+		}
+		else
+		{
+			yield return new WaitForSeconds(1.1f);
+		}
 		script_spawn.RegenStart();
 		script_cha.Spcharge(100f);
 		if (tutorial == -10)
@@ -612,7 +659,7 @@ public class UI_Ingame : MonoBehaviour
 	{
 		bool soulChanged = false;
 		script_cha.KillEnemy();
-		soulChanged = GainSoul(soulgain);
+		soulChanged = GainSoul(soulgain * RogueliteBoons.GetSoulGainMultiplier());
 		chaexp = script_cha.exp;
 		chalv = script_cha.level;
 		killcount++;

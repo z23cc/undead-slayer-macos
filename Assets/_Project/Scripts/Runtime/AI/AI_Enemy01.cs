@@ -181,6 +181,12 @@ public class AI_Enemy01 : MonoBehaviour
 	/// <summary>
 	/// 从怪物数据库加载基础数值、配置动画层级与播放速度，并绑定血条与脚底阴影。
 	/// </summary>
+	private void OnDestroy()
+	{
+		CombatEnhancements.UnregisterEnemy(this);
+		CombatTelegraphAndFlash.HideTelegraph(mytransform);
+	}
+
 	private void Start()
 	{
 		enemy = GameObject.FindWithTag("Respawn").GetComponent<DB_Monster>().enemy[enemykind];
@@ -229,6 +235,7 @@ public class AI_Enemy01 : MonoBehaviour
 		script_hpbar = hpbar.GetComponent<Hp_bar>();
 		script_hpbar.Damaged(maxhp, hp, mytransform, hpbar_height, 0);
 		shadow_index = script_monEf.CreatShadow(mytransform.GetChild(0), 1f);
+		CombatEnhancements.RegisterEnemy(this);
 	}
 
 	/// <summary>
@@ -480,8 +487,22 @@ public class AI_Enemy01 : MonoBehaviour
 			{
 				directionVector = -Vector3.forward;
 			}
-			hp -= (short)damage;
+			float boonMul = RogueliteBoons.GetOutgoingDamageMultiplier(
+				hp < maxhp * 0.4f,
+				false,
+				CombatEnhancements.ComboCount,
+				CombatEnhancements.IsPerfectDodgeBuffActive,
+				CombatEnhancements.IsSwiftSwapBuffActive
+			);
+			damage = Mathf.Max(1f, damage * boonMul);
 			bool isHeavyHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 26 || hitLayer == 29);
+			int thunderBonus = RogueliteBoons.TryTriggerThunderBonusDamage((int)damage, isHeavyHit);
+			if (thunderBonus > 0)
+			{
+				damage += thunderBonus;
+			}
+			hp -= (short)damage;
+			CombatTelegraphAndFlash.TriggerHitFlash(monrender, 0.05f);
 			CombatEnhancements.RegisterHit((int)damage, isHeavyHit, false, hp <= 0);
 			script_monEf.SetDamageNum(mytransform.position, (short)damage, attackdir);
 			script_hpbar.Damaged(maxhp, hp, mytransform, hpbar_height, -1);
@@ -694,6 +715,8 @@ public class AI_Enemy01 : MonoBehaviour
 	/// </summary>
 	public void Dead(int _kind)
 	{
+		CombatEnhancements.UnregisterEnemy(this);
+		CombatTelegraphAndFlash.HideTelegraph(mytransform);
 		monmovestat = -4;
 		life = false;
 		script_hpbar.FreeSelect();
@@ -1017,10 +1040,12 @@ public class AI_Enemy01 : MonoBehaviour
 		}
 		else if (myanimation.IsPlaying("down_high"))
 		{
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			monmovestat = -1;
 		}
 		else if (myanimation.IsPlaying("down"))
 		{
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			monmovestat = -1;
 		}
 		else if (myanimation.IsPlaying("m_attack1"))
@@ -1030,9 +1055,13 @@ public class AI_Enemy01 : MonoBehaviour
 			lookrotation = Quaternion.LookRotation(attackstartVector);
 			mytransform.rotation = Quaternion.Lerp(mytransform.rotation, lookrotation, Time.deltaTime * 6f);
 			mytransform.position += attackstartVector * Time.deltaTime * moving_atk;
+			AnimationState atkSt = myanimation["m_attack1"];
+			float fill = (atkSt != null) ? Mathf.Clamp01(atkSt.normalizedTime) : 0.5f;
+			CombatTelegraphAndFlash.UpdateCircleTelegraph(mytransform, mytransform.position + mytransform.forward * (firerange * 0.35f), Mathf.Max(0.18f, firerange * 0.65f), fill, false);
 		}
 		else if (myanimation.IsPlaying("m_attack1_i"))
 		{
+			CombatTelegraphAndFlash.HideTelegraph(mytransform);
 			monmovestat = 12;
 			if (!impact)
 			{

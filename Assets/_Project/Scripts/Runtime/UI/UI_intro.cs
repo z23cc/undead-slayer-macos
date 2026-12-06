@@ -496,16 +496,16 @@ public class UI_intro : MonoBehaviour
 				{
 					GUI.Box(Crypto.Rect2(112f, 10f, 256f, 22f), backupStatus);
 				}
-				if (GUI.Button(Crypto.Rect2(124f, 232f, 96f, 26f), (language == 1) ? "多存档位" : "Save Slots", bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 232f, 74f, 26f), (language == 1) ? "多存档位" : "Save Slots", bt_yesno))
 				{
 					RefreshSlotSummaries();
 					showSaveSlots = true;
 				}
-				if (GUI.Button(Crypto.Rect2(224f, 232f, 62f, 26f), (language == 1) ? "目录" : "Folder", bt_yesno))
+				if (GUI.Button(Crypto.Rect2(202f, 232f, 74f, 26f), RogueliteBoons.GetToggleLabel(language, true), bt_yesno))
 				{
-					SaveBackup.OpenBackupFolder(out backupStatus, language);
+					RogueliteBoons.Toggle();
 				}
-				if (GUI.Button(Crypto.Rect2(290f, 232f, 64f, 26f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(280f, 232f, 74f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					option = false;
 					showSaveSlots = false;

@@ -227,4 +227,45 @@ public static class SinglePlayerBalance
 	{
 		return Enabled ? 2 : 3;
 	}
+
+	/// <summary>
+	/// 铁匠铺武器词条重铸金币开销（按武器编号平滑递增）。
+	/// </summary>
+	public static int GetReforgeCoinCost(int weaponIndex)
+	{
+		return 250 + Mathf.Max(0, weaponIndex) * 45;
+	}
+
+	/// <summary>
+	/// 重铸武器十进制种子第 4 位（千位特殊词条 0~6：火/冰/雷/暗/破防/吸SP/技伤）；
+	/// 若原武器为 1 星白板则同步唤醒至 2 星以启用词条，其余攻速/攻击/强化位保持完全不变。
+	/// </summary>
+	public static int ReforgeWeaponAffixSeed(int seed, int forcedAffix = -1)
+	{
+		if (seed <= 0)
+		{
+			return seed;
+		}
+		int oldSpecialDigit = (seed / 1000) % 10;
+		int oldAffix = oldSpecialDigit % 7;
+		int oldGrade = (seed / 10000) % 10;
+
+		int newAffix;
+		if (forcedAffix >= 0 && forcedAffix < 7)
+		{
+			newAffix = forcedAffix;
+		}
+		else
+		{
+			int step = Random.Range(1, 7);
+			newAffix = (oldAffix + step) % 7;
+		}
+
+		int updated = seed - oldSpecialDigit * 1000 + newAffix * 1000;
+		if (oldGrade < 2)
+		{
+			updated += (2 - oldGrade) * 10000;
+		}
+		return updated;
+	}
 }

@@ -662,7 +662,19 @@ public class Spawn : MonoBehaviour
 
 	private IEnumerator BossRushNextCoroutine()
 	{
-		yield return new WaitForSeconds(2.0f);
+		yield return new WaitForSeconds(0.9f);
+		if (RogueliteBoons.TryOpenDraft())
+		{
+			while (RogueliteBoons.IsDraftOpen)
+			{
+				yield return null;
+			}
+			yield return new WaitForSeconds(0.7f);
+		}
+		else
+		{
+			yield return new WaitForSeconds(1.1f);
+		}
 		if (bossRushMode && bossRushStep < EndgameModes.BossRushTotalCount)
 		{
 			SpawnBossRushStep(bossRushStep);

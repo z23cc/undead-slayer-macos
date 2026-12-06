@@ -1,6 +1,8 @@
 Shader "Mobile/VertexLit (Only Directional Lights)" {
 Properties {
 	_MainTex ("Base (RGB)", 2D) = "white" {}
+	_BumpMap ("Normalmap", 2D) = "bump" {}
+	_BumpScale ("Normal Scale", Range(0, 2)) = 0.85
 }
 SubShader {
 	Tags { "RenderType" = "Opaque" }
@@ -18,6 +20,8 @@ SubShader {
 
 		sampler2D _MainTex;
 		float4 _MainTex_ST;
+		sampler2D _BumpMap;
+		half _BumpScale;
 
 		struct appdata
 		{
@@ -49,8 +53,14 @@ SubShader {
 		fixed4 frag(v2f i) : SV_Target
 		{
 			half3 albedo = tex2D(_MainTex, i.uv).rgb;
+			half3 wNormal = i.worldNormal;
+			if (_RemasterStrength > 0.001h)
+			{
+				half3 tNormal = UnpackNormal(tex2D(_BumpMap, i.uv));
+				wNormal = PerturbNormalCotangent(wNormal, i.worldPos, i.uv, tNormal, _BumpScale * saturate(_RemasterStrength));
+			}
 			half3 viewDir = _WorldSpaceCameraPos.xyz - i.worldPos;
-			half3 col = ComputeRemasterCharacterLighting(albedo, i.worldNormal, viewDir, 0.0h, 0.0h);
+			half3 col = ComputeRemasterCharacterLighting(albedo, wNormal, viewDir, 0.0h, 0.0h);
 			UNITY_APPLY_FOG(i.fogCoord, col);
 			return fixed4(col, 1.0);
 		}
