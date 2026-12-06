@@ -314,6 +314,23 @@
    - 新增 `tools/setup_release_keys.sh`（一键生成离线 RSA-3072 密钥对并写入公钥）与 `tools/build_delta.py`（自动比对 `Builds/prev/UndeadSlayer.app` 生成差分包）；`tools/release_macos.sh` 一键串联自检、测试、签名公证、增量包、RSA-3072 清单签名与 `gh release create` 发布。
    - `tools/audit_scripts.py` 扩展至 **16 项** 门禁，`ProjectIntegrityTests.cs` 扩充至 **33 项** EditMode 自动化测试（含真实 OpenSSL RSA-3072 → Unity C# 跨端验签防篡改及真实 `build_delta.py` → `ApplyDeltaPackageToBundle` 端到端测试）。
 
+---
+
+## 24. Retina 原生高分 UI、3D 战场大气氛围、键鼠指向 ARPG、名将金光破招与演武场
+1. **Retina 原生高分矢量 UI 套件与界面焕新（`RetinaThemeUI.cs`）**：
+   - 建立统一物理像素绘制套件（`GUI.matrix = Matrix4x4.identity`、暗黑水墨鎏金双框、高分矢量字号），升级 `AutoUpdaterUI`、`UI_map` 名将连战弹窗、演武场沙盒面板及 `CombatEnhancements` 实时增益/战魂状态丝带，彻底消除旧 `480×320` 矩阵放大发糊。
+2. **3D 战场大气氛围与动态屏幕反馈（`BattleAtmosphere.cs`）**：
+   - 按 6 套关卡地貌主题（烽火城垣 / 秋风古道 / 霜雪北疆 / 幽冥古殿 / 赤壁焦土 / 汉宫内殿）自动生成程序化环境粒子与柔和远景大气雾，支持 `F8` 一键 A/B 对比；新增低血量脉动绯红心跳暗角、破招金光闪屏与 Boss 狂暴脉冲。
+3. **macOS「鼠标指针朝向」ARPG 模式（`VirtualGamepad.cs` + `Cha_Control.cs` + `CombatTelegraphAndFlash.cs`）**：
+   - 新增可持久化开关（战斗中按 `V` 或暂停设置菜单切换），在 3D 战场地面实时投射鎏金指向光环，蓄力、擒拿、技能与原地闪避自动朝鼠标光标精准出招。
+4. **名将 Boss 差异化二阶段狂暴、金光破招反制与动态战斗混音（`AI_Boss01.cs` + `DynamicCombatAudio.cs` + `ProceduralCombatAudio.cs`）**：
+   - Boss 血量首次跌破 50% 触发「狂暴二阶段觉醒」（攻移速 +12% + 绯红冲击波 + BGM 音高平滑提速至 `1.07×`）；重击/狂暴招式释放「金光可反制重击」预警与专属 DSP 铃音（`GoldenWarning`），玩家以重击/EX/技能打断或极限闪避反制即触发「破招反制」（`1.35×` 伤害 + 一次性削去 35%/28% Boss 架势 + 52ms 顿帧 + `GoldenCounter` 金属破招音效）。
+   - 新增 `DynamicCombatAudio.cs` 为战斗 `AudioListener` 动态挂载 `AudioLowPassFilter`，极限闪避子弹时间平滑压低截止频率至 `680Hz`（BGM 音高 `0.78×`），低血量叠加密闭心跳滤波。
+5. **「演武场 / 木人桩」Build 试刀模式（`TrainingArena.cs` + `EndgameModes.cs` + `Spawn.cs`）**：
+   - 零新增场景文件复用 `Stage`，在大地图（`UI_map`）与铁匠铺（`UI_forge`）一键直达；内置不死陪练名将木人桩（静止打桩 / 进攻陪练实时切换，可换 5 位代表名将）、滚动 5 秒 DPS/峰值单伤/总伤/破招统计、一键满血满怒补魂与 12 枚战魂赐福自由配装网格（实时触发 4 种双重神力）。
+   - `ProjectIntegrityTests.cs` 扩充至 **37 项** EditMode 自动化测试（含全部 16 组 DSP 音效校验、6 主题大气配置、鼠标指向、动态低通混音与演武场 DPS/战魂沙盒）。
+
+
 
 
 

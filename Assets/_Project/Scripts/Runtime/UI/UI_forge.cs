@@ -716,6 +716,19 @@ public class UI_forge : MonoBehaviour
 				GUI.color = Color.white;
 				GUI.Box(Crypto.Rect2(216 + j * 46, 208f, 32f, 16f), string.Empty + gem_inven[j]);
 			}
+			if (GUI.Button(Crypto.Rect2(330f, 18f, 82f, 28f), (language == 1) ? "演武试刀" : "Test Build", bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(0);
+				}
+				EndgameModes.StartTraining("Forge");
+				Crypto.Save_int_key("cur_stage_kind", 1);
+				Crypto.Save_int_key(SaveKeys.CurrentDifficulty, 0);
+				Crypto.Save_int_key("play_kind", 5);
+				SceneManager.LoadScene("Loading");
+				return;
+			}
 			if (GUI.Button(Crypto.Rect2(416f, 0f, 64f, 64f), string.Empty, bt_back))
 			{
 				if (sound_UI != null)

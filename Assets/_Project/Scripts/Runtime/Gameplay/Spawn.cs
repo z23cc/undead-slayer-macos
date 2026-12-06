@@ -180,6 +180,8 @@ public class Spawn : MonoBehaviour
 
 	private bool bossRushMode;
 
+	private bool trainingMode;
+
 	private int bossRushStep;
 
 	private int bossRushMaxStage;
@@ -203,7 +205,21 @@ public class Spawn : MonoBehaviour
 		script_iconskill = GameObject.FindWithTag("icon_skill").GetComponent<Icon_Skill>();
 		// cur_stage_kind == 11 为无尽模式；play_kind: 6=护送马车, 7=敌阵攻城, <=5=常规方形战场
 		bossRushMode = EndgameModes.BossRushActive;
-		if (bossRushMode)
+		trainingMode = EndgameModes.TrainingModeActive;
+		if (trainingMode)
+		{
+			bossRushMode = false;
+			stageKind = 1;
+			cur_difficulty = 0;
+			infinitymode = false;
+			play_kind = 5;
+			int heroLv = Mathf.Max(1, Crypto.Load_int_key(SaveKeys.HeroLevel));
+			cur_stage_index = (short)Mathf.Clamp(heroLv, 10, 60);
+			infinity_stage_index = cur_stage_index;
+			finalstage = 1;
+			bossremain = 1;
+		}
+		else if (bossRushMode)
 		{
 			stageKind = 1;
 			cur_difficulty = 0;
@@ -271,7 +287,7 @@ public class Spawn : MonoBehaviour
 		}
 		else if (play_kind <= 5)
 		{
-			if (play_kind == 5 && !bossRushMode)
+			if (play_kind == 5 && !bossRushMode && !trainingMode)
 			{
 				bossremain = script_stageDB.st[cur_stage_index]._bosscount;
 			}
@@ -516,6 +532,14 @@ public class Spawn : MonoBehaviour
 	/// </summary>
 	public void RegenStart()
 	{
+		if (trainingMode)
+		{
+			totalEnemyNum = 0;
+			bosscount = 0;
+			regen = -1;
+			RespawnTrainingDummy();
+			return;
+		}
 		if (bossRushMode)
 		{
 			totalEnemyNum = 0;
@@ -597,6 +621,29 @@ public class Spawn : MonoBehaviour
 			Object.Destroy(clone_Boss.gameObject);
 			monnum--;
 		}
+	}
+
+	/// <summary>演武场生成或即时切换陪练名将木人桩。</summary>
+	public void RespawnTrainingDummy()
+	{
+		if (clone_Boss != null)
+		{
+			AI_Boss01 oldBoss = clone_Boss.GetComponent<AI_Boss01>();
+			if (oldBoss != null)
+			{
+				CombatEnhancements.UnregisterBoss(oldBoss);
+			}
+			Object.Destroy(clone_Boss.gameObject);
+			clone_Boss = null;
+		}
+		short bossKind = EndgameModes.CurrentTrainingBossKind;
+		if (bossKind < 0 || bossKind >= boss.Length || boss[bossKind] == null)
+		{
+			bossKind = 10;
+		}
+		clone_Boss = (Transform)Object.Instantiate(boss[bossKind], new Vector3(0f, 0f, 0.9f), Quaternion.Euler(0f, 180f, 0f));
+		clone_Boss.GetComponent<AI_Boss01>().SetLevel(cur_stage_index);
+		monnum = 1;
 	}
 
 	/// <summary>

@@ -29,12 +29,14 @@ public static class ProceduralCombatAudio
 		DuoNovaShatter = 10,
 		DuoNovaCrimson = 11,
 		DuoNovaSoul = 12,
-		ComboRankUp = 13
+		ComboRankUp = 13,
+		GoldenWarning = 14,
+		GoldenCounter = 15
 	}
 
 	public const int SampleRate = 44100;
 
-	public const int SfxCount = 14;
+	public const int SfxCount = 16;
 
 	private static readonly AudioClip[] clipCache = new AudioClip[SfxCount];
 
@@ -73,6 +75,8 @@ public static class ProceduralCombatAudio
 		CombatEvents.BoonSelected += PlayBoonSelect;
 		CombatEvents.DuoUnlocked += HandleDuoUnlocked;
 		CombatEvents.DuoTriggered += PlayDuoNova;
+		CombatEvents.GoldenCounterWarning += PlayGoldenWarning;
+		CombatEvents.GoldenCounterTriggered += PlayGoldenCounter;
 	}
 
 	private static void UnsubscribeFromCombatEvents()
@@ -91,6 +95,8 @@ public static class ProceduralCombatAudio
 		CombatEvents.BoonSelected -= PlayBoonSelect;
 		CombatEvents.DuoUnlocked -= HandleDuoUnlocked;
 		CombatEvents.DuoTriggered -= PlayDuoNova;
+		CombatEvents.GoldenCounterWarning -= PlayGoldenWarning;
+		CombatEvents.GoldenCounterTriggered -= PlayGoldenCounter;
 	}
 
 	private static void HandleComboRankCrossed(int comboCount)
@@ -222,6 +228,16 @@ public static class ProceduralCombatAudio
 		Play(SfxId.ComboRankUp, 0.66f);
 	}
 
+	public static void PlayGoldenWarning()
+	{
+		Play(SfxId.GoldenWarning, 0.76f);
+	}
+
+	public static void PlayGoldenCounter()
+	{
+		Play(SfxId.GoldenCounter, 0.92f);
+	}
+
 	public static AudioClip GetOrCreateClip(SfxId id)
 	{
 		int idx = (int)id;
@@ -273,9 +289,54 @@ public static class ProceduralCombatAudio
 				return SynthSoulNova();
 			case SfxId.ComboRankUp:
 				return SynthChimeArpeggio(new float[] { 880.0f, 1318.51f }, 0.04f, 0.28f, 0.56f);
+			case SfxId.GoldenWarning:
+				return SynthGoldenWarning();
+			case SfxId.GoldenCounter:
+				return SynthGoldenCounter();
 			default:
 				return SynthChimeArpeggio(new float[] { 660.0f }, 0.04f, 0.2f, 0.4f);
 		}
+	}
+
+	private static float[] SynthGoldenWarning()
+	{
+		float dur = 0.34f;
+		int len = Mathf.RoundToInt(dur * SampleRate);
+		float[] buf = new float[len];
+		for (int i = 0; i < len; i++)
+		{
+			float t = (float)i / SampleRate;
+			float attack = Mathf.Clamp01(t / 0.008f);
+			float env = attack * Mathf.Exp(-t * 8.5f);
+			// 清脆鎏金铃音双泛音警示（提醒玩家破招反制窗口）
+			float tone = Mathf.Sin(2f * Mathf.PI * 1046.5f * t) * 0.55f
+				+ Mathf.Sin(2f * Mathf.PI * 1567.98f * t) * 0.35f
+				+ Mathf.Sin(2f * Mathf.PI * 2637.02f * t) * 0.20f * Mathf.Exp(-t * 14f);
+			buf[i] = SoftClip(tone * env * 0.85f);
+		}
+		return buf;
+	}
+
+	private static float[] SynthGoldenCounter()
+	{
+		float dur = 0.52f;
+		int len = Mathf.RoundToInt(dur * SampleRate);
+		float[] buf = new float[len];
+		uint rng = 0xC0FFEE99u;
+		float subPhase = 0f;
+		for (int i = 0; i < len; i++)
+		{
+			float t = (float)i / SampleRate;
+			float subFreq = Mathf.Lerp(175f, 44f, Mathf.Clamp01(t / 0.26f));
+			subPhase += 2f * Mathf.PI * subFreq / SampleRate;
+			float sub = Mathf.Sin(subPhase) * Mathf.Exp(-t * 7.5f) * 0.72f;
+			float clash = (Mathf.Sin(2f * Mathf.PI * 1174.66f * t) * 0.45f
+				+ Mathf.Sin(2f * Mathf.PI * 1760.0f * t) * 0.35f
+				+ Mathf.Sin(2f * Mathf.PI * 2349.32f * t) * 0.22f) * Mathf.Exp(-t * 6.0f);
+			float spark = PseudoNoise(ref rng) * Mathf.Exp(-t * 42f) * 0.48f;
+			buf[i] = SoftClip((sub + clash + spark) * 0.92f);
+		}
+		return buf;
 	}
 
 	private static float PseudoNoise(ref uint state)

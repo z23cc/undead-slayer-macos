@@ -492,6 +492,22 @@ public class UI_map : MonoBehaviour
 		SceneManager.LoadScene("Loading");
 	}
 
+	private void LaunchTrainingArena()
+	{
+		EndgameModes.StartTraining("Map");
+		PlayerPrefsX.SetVector3("uiCampos", uicam.position);
+		PlayerPrefsX.SetIntArray(SaveKeys.GeneralHps, general_cur_hp);
+		Crypto.Save_int_key("cur_stage_index", Mathf.Max(10, max_stage_index));
+		Crypto.Save_int_key("cur_stage_kind", 1);
+		Crypto.Save_int_key(SaveKeys.CurrentDifficulty, 0);
+		Crypto.Save_int_key("play_kind", 5);
+		if (sound_UI != null)
+		{
+			Object.Destroy(sound_UI.gameObject);
+		}
+		SceneManager.LoadScene("Loading");
+	}
+
 	/// <summary>
 	/// 初始化音量配置、时间控制器与相机/成就组件引用，并加载存档版本与渠道标识。
 	/// </summary>
@@ -2809,9 +2825,18 @@ public class UI_map : MonoBehaviour
 				Crypto.Save_int_key("cashshopkind", 0);
 				CashshopOpen();
 			}
-			// 终局拓展快捷入口：名将连战（Boss Rush）与修罗难度一键切换（非新手教程期显示）
+			// 终局拓展快捷入口：演武场试刀、名将连战（Boss Rush）与修罗难度一键切换（非新手教程期显示）
 			if (tutorial < 0 && !showBossRushModal && confirm == 0)
 			{
+				if (GUI.Button(Crypto.Rect2(4f, 148f, 76f, 26f), (language == 1) ? "演武试刀" : "Training", bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					LaunchTrainingArena();
+					return;
+				}
 				if (GUI.Button(Crypto.Rect2(4f, 178f, 76f, 28f), (language == 1) ? "名将连战" : "Boss Rush", bt_yesno))
 				{
 					if (sound_UI != null)
@@ -3331,53 +3356,7 @@ public class UI_map : MonoBehaviour
 				break;
 			}
 		}
-		// 名将连战（Boss Rush）出击确认与速通纪录面板
-		if (showBossRushModal)
-		{
-			GUI.enabled = true;
-			GUI.DrawTexture(Crypto.Rect2(96f, 68f, 288f, 186f), pop_blank2);
-			GUI.DrawTexture(Crypto.Rect2(130f, 76f, 220f, 18f), bg_titlename);
-			GUI.Label(Crypto.Rect2(110f, 76f, 260f, 16f), (language == 1) ? "名将连战 · BOSS RUSH (11 连战)" : "BOSS RUSH (11 Consecutive Bosses)", "txt12_w");
-			string desc = (language == 1)
-				? "连续讨伐魏延至董卓全部 11 位三国名将（含刘备二阶段觉醒），\n每战胜利自动回复 35% 生命与 SP，制霸奖励大量金币、曲玉与高阶石！"
-				: "Fight all 11 iconic Bosses back-to-back (including Awakened Liu Bei).\nRecover 35% HP & SP between fights. Huge Gold, Jade & Gem rewards!";
-			GUI.Label(Crypto.Rect2(110f, 102f, 260f, 44f), desc, "txt12_0");
-			int bestNormalMs = EndgameModes.GetBestTimeMs(false);
-			int bestShuraMs = EndgameModes.GetBestTimeMs(true);
-			string recLine = (language == 1)
-				? ("普通最快: " + ((bestNormalMs > 0) ? EndgameModes.FormatTime(bestNormalMs / 1000f) : "--:--.-")
-					+ "   |   修罗最快: " + ((bestShuraMs > 0) ? EndgameModes.FormatTime(bestShuraMs / 1000f) : "--:--.-"))
-				: ("Normal Best: " + ((bestNormalMs > 0) ? EndgameModes.FormatTime(bestNormalMs / 1000f) : "--:--.-")
-					+ "  |  Shura: " + ((bestShuraMs > 0) ? EndgameModes.FormatTime(bestShuraMs / 1000f) : "--:--.-"));
-			GUI.Box(Crypto.Rect2(108f, 150f, 264f, 22f), recLine);
-			if (GUI.Button(Crypto.Rect2(112f, 180f, 84f, 26f), EndgameModes.GetShuraLabel(language, true), bt_yesno))
-			{
-				if (sound_UI != null)
-				{
-					script_soundUI.SoundOn(0);
-				}
-				EndgameModes.ToggleShura();
-			}
-			if (GUI.Button(Crypto.Rect2(202f, 180f, 84f, 26f), (language == 1) ? "开始连战" : "Start Rush", bt_yesno))
-			{
-				if (sound_UI != null)
-				{
-					script_soundUI.SoundOn(0);
-				}
-				showBossRushModal = false;
-				LaunchBossRush();
-			}
-			if (GUI.Button(Crypto.Rect2(292f, 180f, 76f, 26f), Language.intxt[language, 3], bt_yesno))
-			{
-				if (sound_UI != null)
-				{
-					script_soundUI.SoundOn(1);
-				}
-				showBossRushModal = false;
-				iconactive = true;
-				script_cam.EnableMove();
-			}
-		}
+		// 名将连战（Boss Rush）弹窗改为在 EndGroup 后使用 RetinaThemeUI 原生高分物理像素绘制
 		// 关卡出击面板（stageon）：1=主线关卡及 3 项挑战难度选择, 2=金币活动关, 3=封印之洞钥匙副本
 		if (stageon > 0)
 		{
@@ -3534,6 +3513,81 @@ public class UI_map : MonoBehaviour
 		finally
 		{
 			GUI.EndGroup();
+		}
+
+		// Retina 原生高分物理像素渲染名将连战弹窗
+		if (showBossRushModal)
+		{
+			DrawRetinaBossRushModal();
+		}
+	}
+
+	private void DrawRetinaBossRushModal()
+	{
+		Matrix4x4 prevMatrix = GUI.matrix;
+		GUI.matrix = Matrix4x4.identity;
+		GUI.enabled = true;
+		try
+		{
+			float s = RetinaThemeUI.Scale;
+			bool zh = (language == 1);
+			float w = Mathf.Min(Screen.width * 0.80f, 640f * s);
+			float h = Mathf.Min(Screen.height * 0.72f, 360f * s);
+			Rect panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+			RetinaThemeUI.DrawGildedPanel(panel);
+
+			float pad = 26f * s;
+			float innerW = w - pad * 2f;
+
+			string title = zh ? "名将连战 · BOSS RUSH（11 连战）" : "BOSS RUSH · 11 CONSECUTIVE BOSSES";
+			GUI.Label(new Rect(panel.x + pad, panel.y + 18f * s, innerW, 32f * s), title, RetinaThemeUI.TitleStyle);
+
+			Rect descRect = new Rect(panel.x + pad, panel.y + 62f * s, innerW, 118f * s);
+			RetinaThemeUI.DrawInsetBox(descRect);
+			string desc = zh
+				? "连续讨伐魏延至董卓全部 11 位三国名将（含刘备二阶段觉醒），支持名将金光破招反制与战魂赐福三选一。\n\n每战胜利自动回复 35% 生命与 SP，制霸奖励大量金币、曲玉与高阶强化石！"
+				: "Confront all 11 iconic Three Kingdoms Bosses back-to-back (including Awakened Liu Bei), featuring Golden Counter parries & Soul Boon drafts.\n\nRecover 35% HP & SP between fights. Huge Gold, Jade & Gem rewards!";
+			GUI.Label(new Rect(descRect.x + 8f * s, descRect.y + 6f * s, descRect.width - 16f * s, descRect.height - 12f * s), desc, RetinaThemeUI.BodyStyle);
+
+			int bestNormalMs = EndgameModes.GetBestTimeMs(false);
+			int bestShuraMs = EndgameModes.GetBestTimeMs(true);
+			string recLine = zh
+				? ("普通最快：" + ((bestNormalMs > 0) ? EndgameModes.FormatTime(bestNormalMs / 1000f) : "--:--.-")
+					+ "    |    修罗最快：" + ((bestShuraMs > 0) ? EndgameModes.FormatTime(bestShuraMs / 1000f) : "--:--.-"))
+				: ("Normal Best: " + ((bestNormalMs > 0) ? EndgameModes.FormatTime(bestNormalMs / 1000f) : "--:--.-")
+					+ "    |    Shura Best: " + ((bestShuraMs > 0) ? EndgameModes.FormatTime(bestShuraMs / 1000f) : "--:--.-"));
+			Rect recRect = new Rect(panel.x + pad, descRect.yMax + 14f * s, innerW, 36f * s);
+			RetinaThemeUI.DrawInsetBox(recRect);
+			GUI.Label(recRect, recLine, RetinaThemeUI.SubtitleStyle);
+
+			float btnH = 44f * s;
+			float btnY = panel.yMax - pad - btnH;
+			float gap = 14f * s;
+			float bw = (innerW - gap * 2f) / 3f;
+
+			Color shuraBorder = EndgameModes.ShuraEnabled ? RetinaThemeUI.AccentCrimson : RetinaThemeUI.GoldInner;
+			if (RetinaThemeUI.DrawButton(new Rect(panel.x + pad, btnY, bw, btnH), EndgameModes.GetShuraLabel(language, false), false, shuraBorder))
+			{
+				if (sound_UI != null) script_soundUI.SoundOn(0);
+				EndgameModes.ToggleShura();
+			}
+			if (RetinaThemeUI.DrawButton(new Rect(panel.x + pad + bw + gap, btnY, bw, btnH), zh ? "开始连战" : "Start Boss Rush", true))
+			{
+				if (sound_UI != null) script_soundUI.SoundOn(0);
+				showBossRushModal = false;
+				LaunchBossRush();
+			}
+			if (RetinaThemeUI.DrawButton(new Rect(panel.x + pad + (bw + gap) * 2f, btnY, bw, btnH), Language.intxt[language, 3], false))
+			{
+				if (sound_UI != null) script_soundUI.SoundOn(1);
+				showBossRushModal = false;
+				iconactive = true;
+				script_cam.EnableMove();
+			}
+		}
+		finally
+		{
+			GUI.matrix = prevMatrix;
 		}
 	}
 

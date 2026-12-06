@@ -329,6 +329,25 @@ public static class RogueliteBoons
 		return (idx >= 0 && idx < BoonCount) ? stacks[idx] : 0;
 	}
 
+	/// <summary>演武场自由构筑专用：一键开关任意单项战魂赐福（0 ↔ 1 层），即时激活/关闭对应的双重神力联动。</summary>
+	public static void ToggleBoonForSandbox(BoonId id)
+	{
+		int idx = (int)id;
+		if (idx < 0 || idx >= BoonCount)
+		{
+			return;
+		}
+		if (stacks[idx] > 0)
+		{
+			stacks[idx] = 0;
+			activeOrder.Remove(id);
+		}
+		else
+		{
+			GrantBoon(id);
+		}
+	}
+
 	public static void ResetRun()
 	{
 		for (int i = 0; i < BoonCount; i++)

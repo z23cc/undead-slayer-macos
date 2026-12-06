@@ -969,4 +969,108 @@ public class ProjectIntegrityTests
             }
         }
     }
+
+    [Test]
+    public void BattleAtmosphere_AllSixStageThemesProvideValidPalettes()
+    {
+        Assert.AreEqual(BattleAtmosphere.Theme.EmberCitadel, BattleAtmosphere.ResolveTheme(1, false));
+        Assert.AreEqual(BattleAtmosphere.Theme.AutumnWinds, BattleAtmosphere.ResolveTheme(2, false));
+        Assert.AreEqual(BattleAtmosphere.Theme.FrostSteppe, BattleAtmosphere.ResolveTheme(3, false));
+        Assert.AreEqual(BattleAtmosphere.Theme.SpectralAbyss, BattleAtmosphere.ResolveTheme(11, false));
+        Assert.AreEqual(BattleAtmosphere.Theme.CrimsonInferno, BattleAtmosphere.ResolveTheme(5, false));
+        Assert.AreEqual(BattleAtmosphere.Theme.ImperialPalace, BattleAtmosphere.ResolveTheme(6, false));
+        Assert.AreEqual(BattleAtmosphere.Theme.EmberCitadel, BattleAtmosphere.ResolveTheme(4, true));
+
+        for (int i = 0; i < 6; i++)
+        {
+            BattleAtmosphere.ThemePalette p = BattleAtmosphere.GetPalette((BattleAtmosphere.Theme)i);
+            Assert.Greater(p.emissionRate, 10f);
+            Assert.Greater(p.maxSize, p.minSize);
+            Assert.Greater(p.minSize, 0f);
+        }
+    }
+
+    [Test]
+    public void VirtualGamepad_MouseAimTogglePersistsAndProvidesBilingualLabels()
+    {
+        bool orig = VirtualGamepad.MouseAimEnabled;
+        try
+        {
+            VirtualGamepad.MouseAimEnabled = true;
+            Assert.IsTrue(VirtualGamepad.MouseAimEnabled);
+            Assert.IsTrue(VirtualGamepad.GetMouseAimLabel(1, true).Contains("开"));
+            Assert.IsTrue(VirtualGamepad.GetMouseAimLabel(0, true).Contains("ON"));
+
+            VirtualGamepad.ToggleMouseAim();
+            Assert.IsFalse(VirtualGamepad.MouseAimEnabled);
+            Assert.IsTrue(VirtualGamepad.GetMouseAimLabel(1, true).Contains("关"));
+        }
+        finally
+        {
+            VirtualGamepad.MouseAimEnabled = orig;
+        }
+    }
+
+    [Test]
+    public void DynamicCombatAudio_LowPassCutoffAndBgmPitchScaleProperly()
+    {
+        Assert.AreEqual(DynamicCombatAudio.NormalCutoffHz, DynamicCombatAudio.EvaluateTargetCutoffHz(false, 0.85f, false, false, 0.5f), 0.1f);
+        Assert.AreEqual(DynamicCombatAudio.BulletTimeCutoffHz, DynamicCombatAudio.EvaluateTargetCutoffHz(true, 0.85f, false, false, 0.5f), 0.1f);
+        float lowHpCut = DynamicCombatAudio.EvaluateTargetCutoffHz(false, 0.15f, false, false, 0.5f);
+        Assert.Less(lowHpCut, 5500f);
+        Assert.Greater(lowHpCut, 1700f);
+        // Training mode & paused state should keep full bright frequency spectrum
+        Assert.AreEqual(DynamicCombatAudio.NormalCutoffHz, DynamicCombatAudio.EvaluateTargetCutoffHz(false, 0.10f, true, false, 0.5f), 0.1f);
+        Assert.AreEqual(DynamicCombatAudio.NormalCutoffHz, DynamicCombatAudio.EvaluateTargetCutoffHz(true, 0.10f, false, true, 0.5f), 0.1f);
+
+        Assert.AreEqual(1.0f, DynamicCombatAudio.EvaluateStageBgmPitch(false, false), 0.001f);
+        Assert.AreEqual(DynamicCombatAudio.EnragedBgmPitch, DynamicCombatAudio.EvaluateStageBgmPitch(false, true), 0.001f);
+        Assert.AreEqual(DynamicCombatAudio.BulletTimeBgmPitch, DynamicCombatAudio.EvaluateStageBgmPitch(true, true), 0.001f);
+    }
+
+    [Test]
+    public void TrainingArena_RollingDpsPeakHitAndSandboxBoonToggleWorkCleanly()
+    {
+        bool origBoonsEnabled = RogueliteBoons.Enabled;
+        try
+        {
+            RogueliteBoons.Enabled = true;
+            RogueliteBoons.ResetRun();
+            EndgameModes.StartTraining("Forge");
+            Assert.IsTrue(EndgameModes.TrainingModeActive);
+            Assert.AreEqual("Forge", EndgameModes.TrainingReturnScene);
+
+            short initialBoss = EndgameModes.CurrentTrainingBossKind;
+            EndgameModes.CycleTrainingBoss();
+            Assert.AreNotEqual(initialBoss, EndgameModes.CurrentTrainingBossKind);
+
+            TrainingArena.ResetTelemetry();
+            TrainingArena.RecordHit(300, false, true, 10.0f);
+            TrainingArena.RecordHit(750, true, true, 12.0f);
+            TrainingArena.RecordHit(450, false, true, 14.0f);
+            TrainingArena.RecordGoldenCounter();
+
+            Assert.AreEqual(1500, TrainingArena.TotalDamage);
+            Assert.AreEqual(750, TrainingArena.PeakHit);
+            Assert.AreEqual(3, TrainingArena.TotalHits);
+            Assert.AreEqual(1, TrainingArena.GoldenCounters);
+            Assert.AreEqual(375f, TrainingArena.ComputeRollingDps(14.0f), 0.1f);
+            Assert.AreEqual(0f, TrainingArena.ComputeRollingDps(20.0f), 0.01f);
+
+            // Toggle ThunderCrit + SwiftBlade in sandbox -> unlocks StormArsenal Duo, then toggle off
+            RogueliteBoons.ToggleBoonForSandbox(RogueliteBoons.BoonId.ThunderCrit);
+            RogueliteBoons.ToggleBoonForSandbox(RogueliteBoons.BoonId.SwiftBlade);
+            Assert.IsTrue(RogueliteBoons.HasDuo(RogueliteBoons.DuoId.StormArsenal));
+            RogueliteBoons.ToggleBoonForSandbox(RogueliteBoons.BoonId.SwiftBlade);
+            Assert.IsFalse(RogueliteBoons.HasDuo(RogueliteBoons.DuoId.StormArsenal));
+            Assert.AreEqual(1, RogueliteBoons.TotalActiveStacks);
+        }
+        finally
+        {
+            TrainingArena.ResetTelemetry();
+            EndgameModes.StopTraining();
+            RogueliteBoons.ResetRun();
+            RogueliteBoons.Enabled = origBoonsEnabled;
+        }
+    }
 }

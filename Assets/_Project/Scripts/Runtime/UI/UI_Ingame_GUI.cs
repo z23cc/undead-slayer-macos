@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 战斗内 OnGUI 覆盖层控制器。
@@ -501,11 +502,15 @@ public class UI_Ingame_GUI : MonoBehaviour
 				string radarLabel = (language == 1)
 					? (CombatEnhancements.ShowRadar ? "雷达:开" : "雷达:关")
 					: (CombatEnhancements.ShowRadar ? "Radar:ON" : "Radar:OFF");
-				if (GUI.Button(Crypto.Rect2(124f, 244f, 112f, 26f), radarLabel, bt_yesno))
+				if (GUI.Button(Crypto.Rect2(124f, 244f, 74f, 26f), radarLabel, bt_yesno))
 				{
 					CombatEnhancements.ToggleRadar();
 				}
-				if (GUI.Button(Crypto.Rect2(242f, 244f, 112f, 26f), Language.intxt[language, 0], bt_yesno))
+				if (GUI.Button(Crypto.Rect2(202f, 244f, 74f, 26f), VirtualGamepad.GetMouseAimLabel(language, true), bt_yesno))
+				{
+					VirtualGamepad.ToggleMouseAim();
+				}
+				if (GUI.Button(Crypto.Rect2(280f, 244f, 74f, 26f), Language.intxt[language, 0], bt_yesno))
 				{
 					option = false;
 					showKeybinds = false;
@@ -533,7 +538,17 @@ public class UI_Ingame_GUI : MonoBehaviour
 			{
 				Time.timeScale = 1f;
 				pause = false;
-				script_UI.WaveSet(-1);
+				if (EndgameModes.TrainingModeActive)
+				{
+					string ret = EndgameModes.TrainingReturnScene;
+					RogueliteBoons.ResetRun();
+					EndgameModes.StopTraining();
+					SceneManager.LoadScene(ret);
+				}
+				else
+				{
+					script_UI.WaveSet(-1);
+				}
 			}
 			if (GUI.Button(Crypto.Rect2(114f, 248f, 122f, 30f), GraphicsRemaster.GetToggleLabel(language), bt_yesno))
 			{

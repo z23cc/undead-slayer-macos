@@ -165,6 +165,12 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 
 	private float breakTimeRemaining;
 
+	private bool isCounterableWindup;
+
+	private bool counterWarningFired;
+
+	private bool enragedPhaseTriggered;
+
 	public int CurrentHp
 	{
 		get { return hp; }
@@ -203,6 +209,42 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 	public float BreakTimeRemaining
 	{
 		get { return breakTimeRemaining; }
+	}
+
+	public bool IsCounterableWindup
+	{
+		get { return isCounterableWindup; }
+	}
+
+	public bool IsEnraged
+	{
+		get { return enragedPhaseTriggered; }
+	}
+
+	/// <summary>极限闪避命中 Boss 金光破招重击窗口时调用：震碎 28% 架势并关闭当前破招标记。</summary>
+	public bool ConsumeGoldenCounterByDodge()
+	{
+		if (!life || !isCounterableWindup)
+		{
+			return false;
+		}
+		isCounterableWindup = false;
+		ApplyPoisePercentDamage(0.28f);
+		return true;
+	}
+
+	/// <summary>演武场重置木人桩满血与架势。</summary>
+	public void ResetTrainingDummyVitals()
+	{
+		hp = maxhp;
+		currentPoise = poiseMax;
+		isBroken = false;
+		breakTimeRemaining = 0f;
+		isCounterableWindup = false;
+		if (script_hpbar != null)
+		{
+			script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
+		}
 	}
 
 	private void OnDestroy()
@@ -277,10 +319,50 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 		{
 			script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
 		}
+		if (EndgameModes.TrainingModeActive && hp <= 1)
+		{
+			hp = maxhp;
+			if (script_hpbar != null)
+			{
+				script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
+			}
+			return;
+		}
 		if (hp <= 0 && life)
 		{
 			Dead(2);
 		}
+	}
+
+	private void TriggerPhaseTwoEnrage()
+	{
+		enragedPhaseTriggered = true;
+		float boost = 1.12f;
+		runspeed *= boost;
+		turnspeed *= boost;
+		if (myanimation != null)
+		{
+			myanimation["b_move"].speed *= boost;
+			myanimation["b_attack1"].speed *= boost;
+			myanimation["b_attack1_i"].speed *= boost;
+			myanimation["b_attack2"].speed *= boost;
+			myanimation["b_attack2_i"].speed *= boost;
+			myanimation["b_attack3"].speed *= boost;
+			myanimation["b_attack3_i"].speed *= boost;
+		}
+		CombatTelegraphAndFlash.SpawnPulseRing(mytransform.position, 1.35f, new Color(0.95f, 0.22f, 0.45f, 0.92f), 0.55f);
+		if (myaudio != null && snd_scream != null)
+		{
+			myaudio.PlayOneShot(snd_scream);
+		}
+		int lang = PlayerPrefs.GetInt("language", 1);
+		string bossName = CombatEnhancements.GetBossDisplayName(enemykind, lang);
+		CombatEnhancements.ShowToast(
+			(lang == 1) ? (bossName + " · 狂暴觉醒（二阶段）！") : (bossName + " · ENRAGED PHASE II!"),
+			new Color(1.0f, 0.34f, 0.52f, 1f),
+			1.8f
+		);
+		CombatEvents.RaiseBossEnraged(enemykind);
 	}
 
 	/// <summary>
@@ -565,8 +647,10 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 			CombatEnhancements.IsSwiftSwapBuffActive
 		);
 		float breakMul = isBroken ? 1.5f : 1f;
-		damage = Mathf.Max(1f, damage * boonMul * breakMul);
 		bool isHeavyOrSkillHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 23 || hitLayer == 26);
+		bool goldenCounterHit = isCounterableWindup && isHeavyOrSkillHit;
+		float counterMul = goldenCounterHit ? 1.35f : 1f;
+		damage = Mathf.Max(1f, damage * boonMul * breakMul * counterMul);
 		int thunderBonus = RogueliteBoons.TryTriggerThunderBonusDamage((int)damage, isHeavyOrSkillHit);
 		if (thunderBonus > 0)
 		{
@@ -574,23 +658,45 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 		}
 
 		hp -= (short)damage;
-		CombatTelegraphAndFlash.TriggerHitFlash(monrender, 0.06f);
-		float basePoiseDmg = (hitLayer == 21) ? 22f : ((hitLayer == 22 || hitLayer == 23 || hitLayer == 26) ? 18f : 6f);
-		if (CombatEnhancements.IsPerfectDodgeBuffActive)
+		CombatTelegraphAndFlash.TriggerHitFlash(monrender, goldenCounterHit ? 0.11f : 0.06f);
+		if (goldenCounterHit)
 		{
-			basePoiseDmg *= 1.4f;
+			isCounterableWindup = false;
+			ApplyPoisePercentDamage(0.35f);
+			CombatEnhancements.NotifyGoldenCounter(mytransform.position, false);
 		}
-		ApplyPoiseDamage(basePoiseDmg * RogueliteBoons.GetPoiseDamageMultiplier(CombatEnhancements.IsSwiftSwapBuffActive));
+		else
+		{
+			float basePoiseDmg = (hitLayer == 21) ? 22f : ((hitLayer == 22 || hitLayer == 23 || hitLayer == 26) ? 18f : 6f);
+			if (CombatEnhancements.IsPerfectDodgeBuffActive)
+			{
+				basePoiseDmg *= 1.4f;
+			}
+			ApplyPoiseDamage(basePoiseDmg * RogueliteBoons.GetPoiseDamageMultiplier(CombatEnhancements.IsSwiftSwapBuffActive));
+		}
 
-		bool isHeavyBossHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 26 || hp < staggerHpStep * staggerSegmentIndex);
-		CombatEnhancements.RegisterHit((int)damage, isHeavyBossHit, true, hp <= 0);
+		// Boss 血量首次跌破 50% 时触发「狂暴二阶段觉醒」（提速 +12% + 绯红冲击波 + 音乐提速）
+		if (!enragedPhaseTriggered && !EndgameModes.TrainingModeActive && life && hp > 0 && hp <= maxhp * 0.5f)
+		{
+			TriggerPhaseTwoEnrage();
+		}
+
+		bool isHeavyBossHit = (hitLayer == 21 || hitLayer == 22 || hitLayer == 26 || goldenCounterHit || hp < staggerHpStep * staggerSegmentIndex);
+		bool lethalInRealCombat = !EndgameModes.TrainingModeActive && hp <= 0;
+		CombatEnhancements.RegisterHit((int)damage, isHeavyBossHit, true, lethalInRealCombat);
 		script_monEf.SetDamageNum(mytransform.position, (short)damage, attackdir);
+		if (EndgameModes.TrainingModeActive && hp <= 1)
+		{
+			hp = maxhp;
+			script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
+			return;
+		}
 		script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, -1);
 		if (hp <= 0 && life)
 		{
 			Dead(2);
 		}
-		else if (hp < staggerHpStep * staggerSegmentIndex)
+		else if (!EndgameModes.TrainingModeActive && hp < staggerHpStep * staggerSegmentIndex)
 		{
 			attackforce = 300f;
 			myanimation.Stop();
@@ -738,6 +844,22 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 		if (!life)
 		{
 			return;
+		}
+		if (EndgameModes.TrainingModeActive)
+		{
+			bosscutin = true;
+			if (!EndgameModes.TrainingSparringEnabled)
+			{
+				showme = false;
+				if (clone_arrow != null) clone_arrow.GetComponent<Renderer>().enabled = false;
+				attackstart = false;
+				isCounterableWindup = false;
+				if (!isBroken && !myanimation.IsPlaying("b_down"))
+				{
+					myanimation.CrossFade("b_idle");
+				}
+				return;
+			}
 		}
 		if (behaviour_delay < 0f && bosscutin)
 		{
@@ -888,11 +1010,13 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 		{
 			// 倒地硬直状态
 			CombatTelegraphAndFlash.HideTelegraph(mytransform);
+			isCounterableWindup = false;
+			counterWarningFired = false;
 			monmovestat = -1;
 		}
 		else if (myanimation.IsPlaying("b_attack1") || myanimation.IsPlaying("b_attack2") || myanimation.IsPlaying("b_attack3"))
 		{
-			// 攻击前摇阶段（monmovestat = 11）：转向目标、按配置关闭碰撞体（跳攻）及延时前移，并在地面投射红色攻击预警
+			// 攻击前摇阶段（monmovestat = 11）：转向目标、按配置关闭碰撞体（跳攻）及延时前移，并在地面投射红色或金光破招预警
 			impact = false;
 			if (directionVector != Vector3.zero)
 			{
@@ -903,13 +1027,23 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 			AnimationState windupState = myanimation[windupClip];
 			float windupProgress = (windupState != null) ? Mathf.Clamp01(windupState.normalizedTime) : 0.5f;
 			float curRange = (currentAtk == 0) ? firerange1 : ((currentAtk == 1) ? firerange2 : firerange3);
+
+			// 重招（b_attack3）或二阶段狂暴下的 b_attack2 设为「金光可反制重击」
+			bool goldenMove = (currentAtk == 2) || (enragedPhaseTriggered && currentAtk == 1);
+			isCounterableWindup = goldenMove && !isBroken;
+			if (isCounterableWindup && !counterWarningFired)
+			{
+				counterWarningFired = true;
+				CombatEvents.RaiseGoldenCounterWarning();
+			}
+
 			if (dash[currentAtk] > 0)
 			{
-				CombatTelegraphAndFlash.UpdateLaneTelegraph(mytransform, mytransform.position, mytransform.forward, 0.42f, Mathf.Max(0.85f, curRange * 1.9f), windupProgress);
+				CombatTelegraphAndFlash.UpdateLaneTelegraph(mytransform, mytransform.position, mytransform.forward, 0.42f, Mathf.Max(0.85f, curRange * 1.9f), windupProgress, isCounterableWindup);
 			}
 			else
 			{
-				CombatTelegraphAndFlash.UpdateCircleTelegraph(mytransform, mytransform.position + mytransform.forward * (curRange * 0.28f), Mathf.Max(0.32f, curRange * 0.85f), windupProgress, true);
+				CombatTelegraphAndFlash.UpdateCircleTelegraph(mytransform, mytransform.position + mytransform.forward * (curRange * 0.28f), Mathf.Max(0.32f, curRange * 0.85f), windupProgress, true, isCounterableWindup);
 			}
 			if (monmovestat != 11)
 			{
@@ -981,6 +1115,8 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 		else if (myanimation.IsPlaying("b_move"))
 		{
 			CombatTelegraphAndFlash.HideTelegraph(mytransform);
+			isCounterableWindup = false;
+			counterWarningFired = false;
 			attackstart = false;
 			monmovestat = 1;
 			mytransform.position += directionVector * Time.deltaTime * runspeed;
@@ -992,6 +1128,8 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 		}
 		else
 		{
+			isCounterableWindup = false;
+			counterWarningFired = false;
 			monmovestat = 1;
 			attackstart = false;
 		}
@@ -1026,7 +1164,15 @@ public class AI_Boss01 : MonoBehaviour, IGrabbable
 			old_delay = (short)poison_delay;
 			if (hp <= 0)
 			{
-				Dead(1);
+				if (EndgameModes.TrainingModeActive)
+				{
+					hp = maxhp;
+					script_hpbar.Damaged(maxhp, hp, mytransform, 0.4f, 0);
+				}
+				else
+				{
+					Dead(1);
+				}
 			}
 		}
 	}

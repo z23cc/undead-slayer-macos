@@ -25,6 +25,12 @@ public static class CombatEvents
 
 	public static event Action<RogueliteBoons.DuoId> DuoTriggered;
 
+	public static event Action GoldenCounterWarning;
+
+	public static event Action GoldenCounterTriggered;
+
+	public static event Action<int> BossEnraged;
+
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
 	public static void ResetAllListeners()
 	{
@@ -37,6 +43,9 @@ public static class CombatEvents
 		BoonSelected = null;
 		DuoUnlocked = null;
 		DuoTriggered = null;
+		GoldenCounterWarning = null;
+		GoldenCounterTriggered = null;
+		BossEnraged = null;
 	}
 
 	public static void RaisePerfectDodge()
@@ -82,5 +91,20 @@ public static class CombatEvents
 	public static void RaiseDuoTriggered(RogueliteBoons.DuoId duoId)
 	{
 		DuoTriggered?.Invoke(duoId);
+	}
+
+	public static void RaiseGoldenCounterWarning()
+	{
+		GoldenCounterWarning?.Invoke();
+	}
+
+	public static void RaiseGoldenCounterTriggered()
+	{
+		GoldenCounterTriggered?.Invoke();
+	}
+
+	public static void RaiseBossEnraged(int bossKind)
+	{
+		BossEnraged?.Invoke(bossKind);
 	}
 }

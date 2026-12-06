@@ -125,6 +125,7 @@ public static class GraphicsRemaster
 		{
 			runner.RefreshActiveScene();
 		}
+		BattleAtmosphere.NotifyGraphicsRemasterChanged();
 	}
 
 	private enum SceneVisualProfile
@@ -282,8 +283,14 @@ public static class GraphicsRemaster
 				combatSyncTimer = 0.25f;
 			}
 
-			// 保持明亮通透的原版战场观感，不叠加深色远景雾
-			RenderSettings.fog = false;
+			if (profile != SceneVisualProfile.CombatFull3D || !GraphicsRemaster.enabled)
+			{
+				RenderSettings.fog = false;
+			}
+			else
+			{
+				BattleAtmosphere.NotifyGraphicsRemasterChanged();
+			}
 		}
 
 		/// <summary>

@@ -412,6 +412,11 @@ public class Cha_Control : MonoBehaviour, IDamageable, ILoadingFinishListener
 		}
 	}
 
+	public float HpRatio
+	{
+		get { return (maxhp > 0) ? Mathf.Clamp01((float)hp / (float)maxhp) : 1f; }
+	}
+
 	private void OnEnable()
 	{
 		VirtualGamepad.RegisterHero(this);
@@ -432,6 +437,10 @@ public class Cha_Control : MonoBehaviour, IDamageable, ILoadingFinishListener
 		if (!IsGamepadControllable || chamovestat >= 100)
 		{
 			return;
+		}
+		if (VirtualGamepad.HasValidMouseAim && mytransform != null)
+		{
+			mytransform.rotation = Quaternion.LookRotation(VirtualGamepad.MouseAimDirection);
 		}
 		// 副将出战时按 1 键自动施放副将绝杀技
 		if (general && slotIndex == 0)
@@ -747,7 +756,9 @@ public class Cha_Control : MonoBehaviour, IDamageable, ILoadingFinishListener
 		float dodgeSpCost = weaponweight * 2f * RogueliteBoons.GetDodgeSpMultiplier();
 		if (chamovestat < 50 && chamovestat >= 0 && sp >= dodgeSpCost && VirtualGamepad.ConsumeDodge())
 		{
-			Vector3 dodgeDir = (joyWorldDir != Vector3.zero) ? joyWorldDir : mytransform.forward;
+			Vector3 dodgeDir = (joyWorldDir != Vector3.zero)
+				? joyWorldDir
+				: (VirtualGamepad.HasValidMouseAim ? VirtualGamepad.MouseAimDirection : mytransform.forward);
 			dodgeDir.y = 0f;
 			if (dodgeDir.sqrMagnitude < 0.0001f)
 			{
@@ -775,7 +786,9 @@ public class Cha_Control : MonoBehaviour, IDamageable, ILoadingFinishListener
 
 		if (chamovestat < 19 && !general && !grabstart && sp >= 50f && VirtualGamepad.ConsumeGrab())
 		{
-			Vector3 grabDir = (joyWorldDir != Vector3.zero) ? joyWorldDir : mytransform.forward;
+			Vector3 grabDir = VirtualGamepad.HasValidMouseAim
+				? VirtualGamepad.MouseAimDirection
+				: ((joyWorldDir != Vector3.zero) ? joyWorldDir : mytransform.forward);
 			grabDir.y = 0f;
 			if (grabDir.sqrMagnitude < 0.0001f)
 			{
@@ -829,6 +842,10 @@ public class Cha_Control : MonoBehaviour, IDamageable, ILoadingFinishListener
 		}
 		else if (VirtualGamepad.ChargeHeld && !gamepadChargeTriggered && !general && !exstart && chamovestat < 19)
 		{
+			if (VirtualGamepad.HasValidMouseAim)
+			{
+				mytransform.rotation = Quaternion.LookRotation(VirtualGamepad.MouseAimDirection);
+			}
 			gamepadChargeTriggered = true;
 			Exstart();
 		}

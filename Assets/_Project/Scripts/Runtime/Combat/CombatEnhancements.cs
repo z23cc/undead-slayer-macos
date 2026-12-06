@@ -168,6 +168,7 @@ public static class CombatEnhancements
 		comboPopScale = 1f;
 		runPerfectDodges = 0;
 		runBossBreaks = 0;
+		runGoldenCounters = 0;
 		runWeaponSwaps = 0;
 		runAssistCounters = 0;
 		runTotalDamage = 0;
@@ -223,6 +224,8 @@ public static class CombatEnhancements
 	private static int runPerfectDodges;
 
 	private static int runBossBreaks;
+
+	private static int runGoldenCounters;
 
 	private static int runWeaponSwaps;
 
@@ -450,6 +453,7 @@ public static class CombatEnhancements
 		comboPopScale = 1f;
 		runPerfectDodges = 0;
 		runBossBreaks = 0;
+		runGoldenCounters = 0;
 		runWeaponSwaps = 0;
 		runAssistCounters = 0;
 		runTotalDamage = 0;
@@ -673,7 +677,55 @@ public static class CombatEnhancements
 		);
 		CombatEvents.RaisePerfectDodge();
 		RogueliteBoons.TriggerPerfectDodgeDuo(hero);
+		if (activeBoss != null && activeBoss.IsAlive && activeBoss.ConsumeGoldenCounterByDodge())
+		{
+			NotifyGoldenCounter(activeBoss.transform.position, true);
+		}
 		return true;
+	}
+
+	public static Cha_Control ActiveHero
+	{
+		get { return trackedHero; }
+	}
+
+	public static AI_Boss01 ActiveBoss
+	{
+		get { return activeBoss; }
+	}
+
+	public static float HeroHpRatio
+	{
+		get { return (trackedHero != null) ? trackedHero.HpRatio : 1f; }
+	}
+
+	public static bool IsBulletTimeActive
+	{
+		get { return bulletTimeRemaining > 0f; }
+	}
+
+	public static int RunGoldenCounters
+	{
+		get { return runGoldenCounters; }
+	}
+
+	/// <summary>破招反制（重击打断或极限闪避反制 Boss 金光重击）全局反馈。</summary>
+	public static void NotifyGoldenCounter(Vector3 worldPos, bool fromPerfectDodge)
+	{
+		EnsureRunner();
+		runGoldenCounters++;
+		TriggerHitstop(0.052f);
+		CombatTelegraphAndFlash.SpawnPulseRing(worldPos, 1.15f, new Color(1.0f, 0.86f, 0.22f, 0.96f), 0.45f);
+		int lang = PlayerPrefs.GetInt("language", 1);
+		string msg = fromPerfectDodge
+			? ((lang == 1) ? "闪避破招！Boss 架势重创！" : "DODGE COUNTER! BOSS POISE SHATTERED!")
+			: ((lang == 1) ? "金光破招反制！伤害 1.35× + 破韧！" : "GOLDEN COUNTER! 1.35x DMG + POISE SHATTER!");
+		ShowToast(msg, new Color(1.0f, 0.88f, 0.28f, 1f), 1.55f);
+		CombatEvents.RaiseGoldenCounterTriggered();
+		if (EndgameModes.TrainingModeActive)
+		{
+			TrainingArena.RecordGoldenCounter();
+		}
 	}
 
 	/// <summary>
@@ -775,6 +827,10 @@ public static class CombatEnhancements
 		if (damage > 0)
 		{
 			runTotalDamage += damage;
+			if (EndgameModes.TrainingModeActive)
+			{
+				TrainingArena.RecordHit(damage, isHeavy, isBoss);
+			}
 		}
 		if (isKill)
 		{
@@ -1033,7 +1089,61 @@ public static class CombatEnhancements
 				DrawTacticalRadar(w, h, lang);
 			}
 
+			// 7. Retina 物理像素实时增益与战魂状态丝带（显示极限反击 / 切刃连携 / 鼠标指向 / 已获战魂与双重神力）
+			DrawRetinaBuffAndBoonRibbon(w, h, lang);
 			GUI.color = Color.white;
+		}
+
+		private void DrawRetinaBuffAndBoonRibbon(float w, float h, int lang)
+		{
+			bool zh = (lang == 1);
+			float s = RetinaThemeUI.Scale;
+			float x = 14f * s;
+			float y = Mathf.Clamp(h * 0.205f, 118f, 240f);
+			float pillH = 26f * s;
+			float gap = 6f * s;
+			float now = Time.unscaledTime;
+
+			if (now < perfectDodgeBuffUntil)
+			{
+				float rem = perfectDodgeBuffUntil - now;
+				string t = zh ? ("极限反击 " + rem.ToString("F1") + "s") : ("Counter Buff " + rem.ToString("F1") + "s");
+				DrawMiniRetinaPill(x, ref y, pillH, gap, t, new Color(1.0f, 0.82f, 0.24f, 0.96f));
+			}
+			if (now < swiftSwapBuffUntil)
+			{
+				float rem = swiftSwapBuffUntil - now;
+				string t = zh ? ("切刃连携 " + rem.ToString("F1") + "s") : ("Swift Swap " + rem.ToString("F1") + "s");
+				DrawMiniRetinaPill(x, ref y, pillH, gap, t, new Color(0.32f, 0.82f, 1.0f, 0.96f));
+			}
+			if (VirtualGamepad.MouseAimEnabled)
+			{
+				string t = zh ? "鼠标指向 [V]" : "Mouse Aim [V]";
+				DrawMiniRetinaPill(x, ref y, pillH, gap, t, new Color(0.96f, 0.78f, 0.36f, 0.88f));
+			}
+			int stacks = RogueliteBoons.TotalActiveStacks;
+			int duos = RogueliteBoons.ActiveDuoCount;
+			if (stacks > 0)
+			{
+				string t = zh
+					? ("战魂 ×" + stacks + (duos > 0 ? ("  ·  双重神力 ×" + duos) : string.Empty))
+					: ("Boons ×" + stacks + (duos > 0 ? ("  ·  Duos ×" + duos) : string.Empty));
+				Color c = (duos > 0) ? new Color(1.0f, 0.56f, 0.24f, 0.96f) : new Color(0.76f, 0.62f, 1.0f, 0.94f);
+				DrawMiniRetinaPill(x, ref y, pillH, gap, t, c);
+			}
+		}
+
+		private void DrawMiniRetinaPill(float x, ref float y, float h, float gap, string text, Color accent)
+		{
+			Vector2 sz = badgeStyle.CalcSize(new GUIContent(text));
+			float padX = 12f * RetinaThemeUI.Scale;
+			Rect r = new Rect(x, y, sz.x + padX * 2f, h);
+			GUI.color = new Color(0.05f, 0.06f, 0.09f, 0.80f);
+			GUI.DrawTexture(r, whiteTex);
+			GUI.color = accent;
+			GUI.DrawTexture(new Rect(r.x, r.y, 3.5f, r.height), whiteTex);
+			DrawShadowedText(r, text, badgeStyle, accent);
+			y += h + gap;
 		}
 
 		private void DrawTacticalRadar(float w, float h, int lang)

@@ -74,6 +74,12 @@ public static class CombatTelegraphAndFlash
 
 	private static MaterialPropertyBlock sharedPropBlock;
 
+	private static GameObject mouseReticleRoot;
+	private static Transform mouseReticleOuterTr;
+	private static Transform mouseReticleInnerTr;
+	private static MeshRenderer mouseReticleOuterMr;
+	private static MeshRenderer mouseReticleInnerMr;
+
 	public static int PooledPulseRingCount
 	{
 		get { return (pulseRingPool != null) ? pulseRingPool.CountInactive : 0; }
@@ -93,6 +99,11 @@ public static class CombatTelegraphAndFlash
 		activePulses.Clear();
 		cleanupKeys.Clear();
 		sharedPropBlock = null;
+		mouseReticleRoot = null;
+		mouseReticleOuterTr = null;
+		mouseReticleInnerTr = null;
+		mouseReticleOuterMr = null;
+		mouseReticleInnerMr = null;
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -226,9 +237,9 @@ public static class CombatTelegraphAndFlash
 	}
 
 	/// <summary>
-	/// 在地面绘制随攻击前摇蓄满的圆形红光预警圈（适用于近战范围斩击与小怪攻击前摇）。
+	/// 在地面绘制随攻击前摇蓄满的圆形攻击预警圈（常规为绯红；isGoldenCounter=true 时绘制耀眼破招金光预警圈）。
 	/// </summary>
-	public static void UpdateCircleTelegraph(Transform owner, Vector3 worldCenter, float radius, float fillProgress, bool isBoss)
+	public static void UpdateCircleTelegraph(Transform owner, Vector3 worldCenter, float radius, float fillProgress, bool isBoss, bool isGoldenCounter = false)
 	{
 		if (owner == null)
 		{
@@ -251,21 +262,32 @@ public static class CombatTelegraphAndFlash
 		float innerR = Mathf.Max(r * 0.15f, r * fill);
 		vis.innerTr.localScale = new Vector3(innerR, 1f, innerR);
 
-		Color outerCol = isBoss
-			? new Color(1.0f, 0.16f, 0.14f, 0.78f)
-			: new Color(1.0f, 0.28f, 0.18f, 0.44f);
-		Color innerCol = isBoss
-			? new Color(1.0f, 0.22f, 0.12f, 0.16f + 0.32f * fill)
-			: new Color(1.0f, 0.28f, 0.16f, 0.10f + 0.20f * fill);
+		Color outerCol;
+		Color innerCol;
+		if (isGoldenCounter)
+		{
+			float pulse = 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 22f);
+			outerCol = new Color(1.0f, 0.86f, 0.22f, 0.94f * pulse);
+			innerCol = new Color(1.0f, 0.76f, 0.12f, (0.22f + 0.40f * fill) * pulse);
+		}
+		else
+		{
+			outerCol = isBoss
+				? new Color(1.0f, 0.16f, 0.14f, 0.78f)
+				: new Color(1.0f, 0.28f, 0.18f, 0.44f);
+			innerCol = isBoss
+				? new Color(1.0f, 0.22f, 0.12f, 0.16f + 0.32f * fill)
+				: new Color(1.0f, 0.28f, 0.16f, 0.10f + 0.20f * fill);
+		}
 
 		SetRendererColor(vis.outerMr, outerCol);
 		SetRendererColor(vis.innerMr, innerCol);
 	}
 
 	/// <summary>
-	/// 在地面绘制向前延伸的红色冲锋预警带（适用于 Boss 冲刺突进招式）。
+	/// 在地面绘制向前延伸的冲锋预警带（isGoldenCounter=true 时呈现金光破招冲锋提示）。
 	/// </summary>
-	public static void UpdateLaneTelegraph(Transform owner, Vector3 origin, Vector3 forwardDir, float width, float length, float fillProgress)
+	public static void UpdateLaneTelegraph(Transform owner, Vector3 origin, Vector3 forwardDir, float width, float length, float fillProgress, bool isGoldenCounter = false)
 	{
 		if (owner == null)
 		{
@@ -297,8 +319,67 @@ public static class CombatTelegraphAndFlash
 		vis.innerTr.localPosition = new Vector3(0f, 0.002f, 0f);
 		vis.innerTr.localScale = new Vector3(w * 0.88f, 1f, Mathf.Max(0.08f, len * fill));
 
-		SetRendererColor(vis.outerMr, new Color(1.0f, 0.18f, 0.14f, 0.24f));
-		SetRendererColor(vis.innerMr, new Color(1.0f, 0.28f, 0.12f, 0.28f + 0.34f * fill));
+		if (isGoldenCounter)
+		{
+			float pulse = 0.78f + 0.22f * Mathf.Sin(Time.unscaledTime * 22f);
+			SetRendererColor(vis.outerMr, new Color(1.0f, 0.86f, 0.22f, 0.42f * pulse));
+			SetRendererColor(vis.innerMr, new Color(1.0f, 0.78f, 0.14f, (0.34f + 0.42f * fill) * pulse));
+		}
+		else
+		{
+			SetRendererColor(vis.outerMr, new Color(1.0f, 0.18f, 0.14f, 0.24f));
+			SetRendererColor(vis.innerMr, new Color(1.0f, 0.28f, 0.12f, 0.28f + 0.34f * fill));
+		}
+	}
+
+	/// <summary>
+	/// 鼠标指向 ARPG 模式下在 3D 战场地面绘制极简鎏金指向光环。
+	/// </summary>
+	public static void UpdateMouseAimReticle(Vector3 worldPoint)
+	{
+		EnsureRunner();
+		EnsureAssets();
+		if (mouseReticleRoot == null)
+		{
+			mouseReticleRoot = new GameObject("__MouseAimReticle");
+			Object.DontDestroyOnLoad(mouseReticleRoot);
+
+			GameObject outerObj = new GameObject("Outer");
+			outerObj.transform.SetParent(mouseReticleRoot.transform, false);
+			MeshFilter outerMf = outerObj.AddComponent<MeshFilter>();
+			outerMf.sharedMesh = ringMesh;
+			mouseReticleOuterMr = outerObj.AddComponent<MeshRenderer>();
+			mouseReticleOuterMr.sharedMaterial = sharedTelegraphMat;
+			mouseReticleOuterMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			mouseReticleOuterMr.receiveShadows = false;
+			mouseReticleOuterTr = outerObj.transform;
+
+			GameObject innerObj = new GameObject("Inner");
+			innerObj.transform.SetParent(mouseReticleRoot.transform, false);
+			MeshFilter innerMf = innerObj.AddComponent<MeshFilter>();
+			innerMf.sharedMesh = discMesh;
+			mouseReticleInnerMr = innerObj.AddComponent<MeshRenderer>();
+			mouseReticleInnerMr.sharedMaterial = sharedTelegraphMat;
+			mouseReticleInnerMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			mouseReticleInnerMr.receiveShadows = false;
+			mouseReticleInnerTr = innerObj.transform;
+		}
+		mouseReticleRoot.SetActive(true);
+		mouseReticleRoot.transform.position = new Vector3(worldPoint.x, 0.028f, worldPoint.z);
+		float pulse = 0.90f + 0.10f * Mathf.Sin(Time.unscaledTime * 8f);
+		mouseReticleOuterTr.localScale = new Vector3(0.21f * pulse, 1f, 0.21f * pulse);
+		mouseReticleInnerTr.localPosition = new Vector3(0f, 0.002f, 0f);
+		mouseReticleInnerTr.localScale = new Vector3(0.055f, 1f, 0.055f);
+		SetRendererColor(mouseReticleOuterMr, new Color(1.0f, 0.84f, 0.34f, 0.72f));
+		SetRendererColor(mouseReticleInnerMr, new Color(1.0f, 0.92f, 0.62f, 0.55f));
+	}
+
+	public static void HideMouseAimReticle()
+	{
+		if (mouseReticleRoot != null && mouseReticleRoot.activeSelf)
+		{
+			mouseReticleRoot.SetActive(false);
+		}
 	}
 
 	public static void HideTelegraph(Transform owner)
@@ -371,6 +452,7 @@ public static class CombatTelegraphAndFlash
 			}
 		}
 		activeTelegraphs.Clear();
+		HideMouseAimReticle();
 	}
 
 	private static TelegraphVisual GetOrCreateVisual(Transform owner, bool lane)

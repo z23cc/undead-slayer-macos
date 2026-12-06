@@ -21,6 +21,12 @@ public static class EndgameModes
 		1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 	};
 
+	/// <summary>演武场可一键切换的代表性陪练名将：魏延、关羽、吕布、董卓、魔化刘备。</summary>
+	public static readonly short[] TrainingBossPresets = new short[5]
+	{
+		1, 7, 10, 11, 0
+	};
+
 	private static bool initialized;
 
 	private static bool shuraEnabled;
@@ -40,9 +46,26 @@ public static class EndgameModes
 		BossRushLastRewardJade = 0;
 		BossRushLastRewardGems = 0;
 		BossRushWasShura = false;
+		TrainingModeActive = false;
+		TrainingSparringEnabled = false;
+		TrainingBossPresetIndex = 2;
+		TrainingReturnScene = "Map";
 	}
 
 	public static bool BossRushActive { get; private set; }
+
+	public static bool TrainingModeActive { get; private set; }
+
+	public static bool TrainingSparringEnabled { get; set; }
+
+	public static int TrainingBossPresetIndex { get; private set; } = 2;
+
+	public static string TrainingReturnScene { get; private set; } = "Map";
+
+	public static short CurrentTrainingBossKind
+	{
+		get { return TrainingBossPresets[Mathf.Clamp(TrainingBossPresetIndex, 0, TrainingBossPresets.Length - 1)]; }
+	}
 
 	public static int BossRushCurrentIndex { get; private set; }
 
@@ -156,6 +179,7 @@ public static class EndgameModes
 
 	public static void StartBossRush()
 	{
+		TrainingModeActive = false;
 		BossRushActive = true;
 		BossRushCurrentIndex = 0;
 		BossRushElapsedSeconds = 0f;
@@ -254,6 +278,26 @@ public static class EndgameModes
 		BossRushActive = false;
 		BossRushVictoryPending = false;
 		BossRushNewRecordPending = false;
+	}
+
+	public static void StartTraining(string returnScene = "Map")
+	{
+		BossRushActive = false;
+		TrainingModeActive = true;
+		TrainingSparringEnabled = false;
+		TrainingReturnScene = string.IsNullOrEmpty(returnScene) ? "Map" : returnScene;
+		TrainingArena.ResetTelemetry();
+	}
+
+	public static void StopTraining()
+	{
+		TrainingModeActive = false;
+		TrainingSparringEnabled = false;
+	}
+
+	public static void CycleTrainingBoss()
+	{
+		TrainingBossPresetIndex = (TrainingBossPresetIndex + 1) % TrainingBossPresets.Length;
 	}
 
 	public static string FormatTime(float seconds)

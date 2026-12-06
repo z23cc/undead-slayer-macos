@@ -14,9 +14,19 @@ public static class VirtualGamepad
 {
 	private const string PrefKey = "macos_kb_pad_enabled";
 
+	private const string MouseAimPrefKey = "macos_mouse_aim_enabled";
+
 	private static bool initialized;
 
 	private static bool gamepadModeEnabled = true;
+
+	private static bool mouseAimEnabled;
+
+	private static bool hasValidMouseAim;
+
+	private static Vector3 mouseAimWorldPoint;
+
+	private static Vector3 mouseAimDirection = Vector3.forward;
 
 	private static VirtualGamepadRunner runner;
 
@@ -36,6 +46,10 @@ public static class VirtualGamepad
 	{
 		initialized = false;
 		gamepadModeEnabled = true;
+		mouseAimEnabled = false;
+		hasValidMouseAim = false;
+		mouseAimWorldPoint = Vector3.zero;
+		mouseAimDirection = Vector3.forward;
 		runner = null;
 		cachedUiFont = null;
 		activeHero = null;
@@ -121,6 +135,63 @@ public static class VirtualGamepad
 	public static bool ChargeJustReleased
 	{
 		get { return chargeJustReleased; }
+	}
+
+	/// <summary>macOS ARPG「鼠标指针朝向」模式（可选开关，战斗中按 V 键或在暂停/设置菜单切换）。</summary>
+	public static bool MouseAimEnabled
+	{
+		get
+		{
+			EnsureInitialized();
+			return mouseAimEnabled;
+		}
+		set
+		{
+			EnsureInitialized();
+			if (mouseAimEnabled == value)
+			{
+				return;
+			}
+			mouseAimEnabled = value;
+			PlayerPrefs.SetInt(MouseAimPrefKey, mouseAimEnabled ? 1 : 0);
+			PlayerPrefs.Save();
+			if (!mouseAimEnabled)
+			{
+				hasValidMouseAim = false;
+				CombatTelegraphAndFlash.HideMouseAimReticle();
+			}
+		}
+	}
+
+	public static bool HasValidMouseAim
+	{
+		get { return mouseAimEnabled && hasValidMouseAim; }
+	}
+
+	public static Vector3 MouseAimWorldPoint
+	{
+		get { return mouseAimWorldPoint; }
+	}
+
+	public static Vector3 MouseAimDirection
+	{
+		get { return mouseAimDirection; }
+	}
+
+	public static void ToggleMouseAim()
+	{
+		MouseAimEnabled = !MouseAimEnabled;
+	}
+
+	public static string GetMouseAimLabel(int language, bool compact = false)
+	{
+		if (language == 1)
+		{
+			if (compact) return MouseAimEnabled ? "指针:开" : "指针:关";
+			return MouseAimEnabled ? "鼠标指向：开启" : "鼠标指向：关闭";
+		}
+		if (compact) return MouseAimEnabled ? "Aim:ON" : "Aim:OFF";
+		return MouseAimEnabled ? "Mouse Aim: ON" : "Mouse Aim: OFF";
 	}
 
 	public static void Toggle()
@@ -304,6 +375,7 @@ public static class VirtualGamepad
 		}
 		initialized = true;
 		gamepadModeEnabled = PlayerPrefs.GetInt(PrefKey, 1) != 0;
+		mouseAimEnabled = PlayerPrefs.GetInt(MouseAimPrefKey, 0) != 0;
 	}
 
 	private static void EnsureRunner()
@@ -358,6 +430,8 @@ public static class VirtualGamepad
 				if (wasActiveLastFrame)
 				{
 					ResetInputs();
+					hasValidMouseAim = false;
+					CombatTelegraphAndFlash.HideMouseAimReticle();
 					wasActiveLastFrame = false;
 				}
 				return;
@@ -370,11 +444,22 @@ public static class VirtualGamepad
 			prevChargeHeld = chargeHeld;
 			float now = Time.unscaledTime;
 
-			// M 键随时切换左下角极简战场雷达
+			// M 键切换战术雷达，V 键切换「鼠标指针朝向」ARPG 模式
 			if (Input.GetKeyDown(KeyCode.M))
 			{
 				CombatEnhancements.ToggleRadar();
 			}
+			if (!isRideMode && Input.GetKeyDown(KeyCode.V))
+			{
+				ToggleMouseAim();
+				int lang = PlayerPrefs.GetInt("language", 1);
+				string msg = (lang == 1)
+					? (MouseAimEnabled ? "鼠标指向出招：已开启 (V)" : "鼠标指向出招：已关闭 (V)")
+					: (MouseAimEnabled ? "Mouse-Aim ARPG Mode: ON (V)" : "Mouse-Aim ARPG Mode: OFF (V)");
+				CombatEnhancements.ShowToast(msg, new Color(1.0f, 0.86f, 0.38f, 1f), 1.4f);
+			}
+
+			UpdateMouseAimGroundProjection(isRideMode);
 
 			// 鼠标右键快捷闪避/跳马，左键点击 3D HUD 图标（技能/副将/宠物/暂停）或触发 EX QTE
 			if (Input.GetMouseButtonDown(1))
@@ -473,6 +558,43 @@ public static class VirtualGamepad
 			chargeJustReleased = prevChargeHeld && !chargeHeld;
 		}
 
+		private static void UpdateMouseAimGroundProjection(bool isRideMode)
+		{
+			if (isRideMode || !MouseAimEnabled || activeHero == null)
+			{
+				hasValidMouseAim = false;
+				CombatTelegraphAndFlash.HideMouseAimReticle();
+				return;
+			}
+			Camera mainCam = Camera.main;
+			if (mainCam == null)
+			{
+				hasValidMouseAim = false;
+				CombatTelegraphAndFlash.HideMouseAimReticle();
+				return;
+			}
+			Ray ray = mainCam.ScreenPointToRay(Input.mousePosition);
+			Vector3 heroPos = activeHero.transform.position;
+			Plane arenaPlane = new Plane(Vector3.up, new Vector3(0f, heroPos.y, 0f));
+			float enter;
+			if (arenaPlane.Raycast(ray, out enter) && enter > 0.05f && enter < 80f)
+			{
+				Vector3 hitPt = ray.GetPoint(enter);
+				Vector3 delta = hitPt - heroPos;
+				delta.y = 0f;
+				if (delta.sqrMagnitude > 0.0025f)
+				{
+					mouseAimWorldPoint = hitPt;
+					mouseAimDirection = delta.normalized;
+					hasValidMouseAim = true;
+					CombatTelegraphAndFlash.UpdateMouseAimReticle(hitPt);
+					return;
+				}
+			}
+			hasValidMouseAim = false;
+			CombatTelegraphAndFlash.HideMouseAimReticle();
+		}
+
 		private void OnGUI()
 		{
 			if (Event.current.type != EventType.Repaint || !IsActiveInGameplay)
@@ -496,8 +618,6 @@ public static class VirtualGamepad
 			string dodgeLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.Dodge));
 			string grabLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.Grab));
 			string allyLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly));
-			string horseLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.PetHorse));
-			string eagleLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.PetEagle));
 			string swapLabel = KeyBindings.GetKeyDisplayName(KeyBindings.Get(KeyBindings.GameAction.SwapWeapon));
 
 			// EX QTE 窗口期在底部中央弹出金色脉动「[蓄力键] 追击!」提示（高分 Retina 屏自适应缩放）
@@ -529,8 +649,8 @@ public static class VirtualGamepad
 			else
 			{
 				hintText = (lang == 1)
-					? ("WASD 移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武  |  " + horseLabel + "/" + eagleLabel + " 战宠  |  M 雷达  |  H 隐藏")
-					: ("WASD Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skill  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  " + horseLabel + "/" + eagleLabel + " Pet  |  M Map  |  H Hide");
+					? ("WASD 移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武  |  V 指向  |  M 雷达  |  H 隐藏")
+					: ("WASD Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skill  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  V Aim  |  M Map  |  H Hide");
 			}
 
 			float barH = Mathf.Clamp(h * 0.036f, 28f, 76f);
