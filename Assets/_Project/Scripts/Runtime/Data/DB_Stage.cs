@@ -8,6 +8,7 @@ public class DB_Stage : MonoBehaviour
 	private const int MAXSTAGE = 90;
 
 	/// <summary>90 关配置数组（索引 0~89）。</summary>
+	[System.NonSerialized]
 	public stagestat[] st = new stagestat[90];
 
 	/// <summary>初始化全部 90 个关卡的刷怪与奖励参数。</summary>

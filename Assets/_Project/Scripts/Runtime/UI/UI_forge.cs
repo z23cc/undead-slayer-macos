@@ -481,6 +481,12 @@ public class UI_forge : MonoBehaviour
 			dragposX = Mathf.Min(dragposX, 0f);
 			dragposX = Mathf.Max(dragposX, -300f);
 		}
+		// PC 鼠标滚轮 / 触控板双指横向滚动装备栏
+		float wheelDelta = Input.mouseScrollDelta.y - Input.mouseScrollDelta.x;
+		if (Mathf.Abs(wheelDelta) > 0.01f)
+		{
+			dragposX = Mathf.Clamp(dragposX + wheelDelta * 26f, -300f, 0f);
+		}
 		if (b_delay)
 		{
 			f_delay -= Time.deltaTime;

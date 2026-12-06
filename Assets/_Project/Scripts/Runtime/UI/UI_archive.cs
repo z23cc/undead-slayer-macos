@@ -742,6 +742,11 @@ public class UI_archive : MonoBehaviour
 				curMousePosY = Input.mousePosition.y;
 				scrollPosition = prev_scrollPosition + Vector2.up * (curMousePosY - startMousePosY) * (640f / ScreenAdapter.ViewportHeight);
 			}
+			if (Event.current.type == EventType.ScrollWheel && Crypto.Rect2(200f, 80f, 272f, 224f).Contains(Event.current.mousePosition))
+			{
+				scrollPosition.y = Mathf.Max(0f, scrollPosition.y + Event.current.delta.y * 28f);
+				Event.current.Use();
+			}
 			// step == 1：宝物图鉴（24 件宝物分为 6 组，集齐每组 4 件可消耗各 1 件兑换固定奖励）
 			if (step == 1)
 			{

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 /// <summary>
@@ -69,6 +70,15 @@ public static class GraphicsRemaster
 	{
 		EnsureInitialized();
 		Shader.SetGlobalFloat(RemasterStrengthId, enabled ? 1f : 0f);
+		if (DesktopPlatform.IsDesktop)
+		{
+			// Apple Silicon Metal 高清软阴影基础配置（紧贴战场范围以获得高密度锐利投影）
+			QualitySettings.shadows = ShadowQuality.All;
+			QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+			QualitySettings.shadowCascades = 2;
+			QualitySettings.shadowDistance = 24f;
+			QualitySettings.shadowProjection = ShadowProjection.StableFit;
+		}
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -186,6 +196,8 @@ public static class GraphicsRemaster
 	{
 		private string activeSceneName = string.Empty;
 
+		private float combatSyncTimer;
+
 		private void Awake()
 		{
 			SceneManager.sceneLoaded += OnSceneLoaded;
@@ -201,7 +213,27 @@ public static class GraphicsRemaster
 		private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
 		{
 			activeSceneName = scene.name;
+			combatSyncTimer = 0f;
 			RefreshActiveScene();
+		}
+
+		private void Update()
+		{
+			if (!DesktopPlatform.IsDesktop)
+			{
+				return;
+			}
+			SceneVisualProfile profile = GetSceneProfile(activeSceneName);
+			if (profile != SceneVisualProfile.CombatFull3D)
+			{
+				return;
+			}
+			combatSyncTimer -= Time.unscaledDeltaTime;
+			if (combatSyncTimer <= 0f)
+			{
+				combatSyncTimer = 0.6f;
+				SyncCombatShadowsAndInterpolation();
+			}
 		}
 
 		public void RefreshActiveScene()
@@ -236,8 +268,73 @@ public static class GraphicsRemaster
 				}
 			}
 
+			if (DesktopPlatform.IsDesktop && profile == SceneVisualProfile.CombatFull3D)
+			{
+				SyncCombatShadowsAndInterpolation();
+				combatSyncTimer = 0.25f;
+			}
+
 			// 保持明亮通透的原版战场观感，不叠加深色远景雾
 			RenderSettings.fog = false;
+		}
+
+		/// <summary>
+		/// 在 3D 战斗场景中动态启用 Apple Silicon Metal 实时软阴影（随高清画质开关实时 A/B 切换），
+		/// 并为动态刚体启用 120Hz ProMotion 物理平滑插值（不改变物理帧率与击退手感）。
+		/// </summary>
+		private static void SyncCombatShadowsAndInterpolation()
+		{
+			bool hdOn = GraphicsRemaster.enabled;
+
+			Light[] lights = Object.FindObjectsByType<Light>();
+			for (int i = 0; i < lights.Length; i++)
+			{
+				Light l = lights[i];
+				if (l == null || l.type != LightType.Directional)
+				{
+					continue;
+				}
+				l.shadows = hdOn ? LightShadows.Soft : LightShadows.None;
+				l.shadowStrength = 0.60f;
+				l.shadowBias = 0.025f;
+				l.shadowNormalBias = 0.24f;
+				l.shadowResolution = LightShadowResolution.VeryHigh;
+			}
+
+			ShadowCastingMode castMode = hdOn ? ShadowCastingMode.On : ShadowCastingMode.Off;
+			SkinnedMeshRenderer[] skinned = Object.FindObjectsByType<SkinnedMeshRenderer>();
+			for (int i = 0; i < skinned.Length; i++)
+			{
+				SkinnedMeshRenderer smr = skinned[i];
+				if (smr != null && smr.gameObject.layer != 9)
+				{
+					smr.shadowCastingMode = castMode;
+				}
+			}
+
+			MeshRenderer[] meshes = Object.FindObjectsByType<MeshRenderer>();
+			for (int i = 0; i < meshes.Length; i++)
+			{
+				MeshRenderer mr = meshes[i];
+				if (mr == null || mr.sharedMaterial == null || mr.sharedMaterial.shader == null)
+				{
+					continue;
+				}
+				if (mr.sharedMaterial.shader.name == "Mobile/Legacy/Lightmap/Lightmap Only")
+				{
+					mr.receiveShadows = hdOn;
+				}
+			}
+
+			Rigidbody[] bodies = Object.FindObjectsByType<Rigidbody>();
+			for (int i = 0; i < bodies.Length; i++)
+			{
+				Rigidbody rb = bodies[i];
+				if (rb != null && !rb.isKinematic && rb.interpolation == RigidbodyInterpolation.None)
+				{
+					rb.interpolation = RigidbodyInterpolation.Interpolate;
+				}
+			}
 		}
 
 		private static void ConfigurePostFx(RemasterPostFX fx, SceneVisualProfile profile)

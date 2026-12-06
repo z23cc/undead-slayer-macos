@@ -108,6 +108,10 @@ public class RankingUI : MonoBehaviour
 		}
 		GUI.depth = -8;
 		GUI.skin = basicSkin;
+		if (startbtOn)
+		{
+			ScreenAdapter.DrawFullScreenDim(0.55f);
+		}
 		GUI.matrix = ScreenAdapter.GuiMatrix;
 		GUI.DrawTexture(Crypto.Rect2(posX, posY, 256f, 256f), bg_ranking);
 		// 在排行榜列表区域内支持按住垂直拖拽滚动（屏幕像素偏移换算至 640 基准高度）
@@ -123,6 +127,11 @@ public class RankingUI : MonoBehaviour
 		{
 			curMousePosY = Input.mousePosition.y;
 			scrollPosition = prev_scrollPosition + Vector2.up * (curMousePosY - startMousePosY) * (640f / ScreenAdapter.ViewportHeight);
+		}
+		if (Event.current.type == EventType.ScrollWheel && Crypto.Rect2(posX, posY + 40, 272f, 142f).Contains(Event.current.mousePosition))
+		{
+			scrollPosition.y = Mathf.Clamp(scrollPosition.y + Event.current.delta.y * 28f, 0f, 1900f);
+			Event.current.Use();
 		}
 		if (startbtOn && GUI.Button(Crypto.Rect2(416f, 0f, 64f, 64f), string.Empty, bt_back))
 		{

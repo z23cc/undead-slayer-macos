@@ -342,6 +342,12 @@ public class UI_skill : MonoBehaviour
 			dragposX = Mathf.Min(dragposX, 0f);
 			dragposX = Mathf.Max(dragposX, -1060f);
 		}
+		// PC 鼠标滚轮 / 触控板双指横向滚动技能栏
+		float wheelDelta = Input.mouseScrollDelta.y - Input.mouseScrollDelta.x;
+		if (Mathf.Abs(wheelDelta) > 0.01f)
+		{
+			dragposX = Mathf.Clamp(dragposX + wheelDelta * 32f, -1060f, 0f);
+		}
 	}
 
 	/// <summary>

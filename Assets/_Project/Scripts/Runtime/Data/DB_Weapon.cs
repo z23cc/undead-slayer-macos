@@ -8,6 +8,7 @@ public class DB_Weapon : MonoBehaviour
 	/// <summary>
 	/// 武器配置数组（0 为初始长剑，1~15 为常规进阶武器，16~25 为曲玉特殊武器）。
 	/// </summary>
+	[System.NonSerialized]
 	public weapon[] wi = new weapon[26];
 
 	/// <summary>

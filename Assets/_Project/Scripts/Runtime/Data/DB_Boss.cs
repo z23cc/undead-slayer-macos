@@ -10,6 +10,7 @@ public class DB_Boss : MonoBehaviour
 	/// <summary>
 	/// 12 名 Boss 的基础属性与 AI 动作参数表（由 AI_Boss01 按 enemykind 索引读取）。
 	/// </summary>
+	[System.NonSerialized]
 	public bossmonster[] boss = new bossmonster[12];
 
 	/// <summary>

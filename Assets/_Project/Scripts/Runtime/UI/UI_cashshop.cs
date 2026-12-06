@@ -422,6 +422,19 @@ public class UI_cashshop : MonoBehaviour
 			dragposX = Mathf.Min(dragposX, 0f);
 			dragposX = Mathf.Max(dragposX, -300f);
 		}
+		// PC 鼠标滚轮 / 触控板滚动商城武器/防具横向栏与购买记录纵向列表
+		float wheelDelta = Input.mouseScrollDelta.y - Input.mouseScrollDelta.x;
+		if (Mathf.Abs(wheelDelta) > 0.01f)
+		{
+			if (kind_cash == 10)
+			{
+				scrollPosition.y = Mathf.Max(0f, scrollPosition.y - Input.mouseScrollDelta.y * 30f);
+			}
+			else
+			{
+				dragposX = Mathf.Clamp(dragposX + wheelDelta * 26f, -300f, 0f);
+			}
+		}
 	}
 
 	/// <summary>
@@ -467,9 +480,13 @@ public class UI_cashshop : MonoBehaviour
 	/// </summary>
 	private void OnGUI()
 	{
+		GUI.depth = -10;
+		ScreenAdapter.DrawFullScreenDim(0.75f);
 		GUI.matrix = ScreenAdapter.GuiMatrix;
 		GUI.skin = basicSkin;
-		GUI.depth = -10;
+		GUI.BeginGroup(new Rect(0f, 0f, ScreenAdapter.ReferenceWidth, ScreenAdapter.ReferenceHeight));
+		try
+		{
 		GUI.DrawTexture(Crypto.Rect2(112f, 0f, 256f, 32f), bg_asset);
 		GUI.Label(Crypto.Rect2(146f, 6f, 80f, 14f), string.Empty + coin, "txt12_w");
 		GUI.Label(Crypto.Rect2(280f, 6f, 64f, 14f), string.Empty + jade, "txt12_w");
@@ -1146,6 +1163,11 @@ public class UI_cashshop : MonoBehaviour
 			{
 				confirm = 0;
 			}
+		}
+		}
+		finally
+		{
+			GUI.EndGroup();
 		}
 	}
 }

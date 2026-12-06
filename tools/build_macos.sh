@@ -1,23 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# One-command headless native macOS Apple Silicon (ARM64 / Metal) build
+# One-command headless native macOS Apple Silicon (ARM64 / Metal) build & optional DMG packager
 # Usage:
 #   ./tools/build_macos.sh
 #   ./tools/build_macos.sh --launch
+#   ./tools/build_macos.sh --optimize-assets
+#   ./tools/build_macos.sh --dmg
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 UNITY_BIN="${UNITY_BIN:-/Applications/Unity/Hub/Editor/6000.6.12f1/Unity.app/Contents/MacOS/Unity}"
 APP_PATH="$PROJECT_ROOT/Builds/UndeadSlayer.app"
+DMG_PATH="$PROJECT_ROOT/Builds/UndeadSlayer-macOS-arm64.dmg"
 LOG_PATH="$PROJECT_ROOT/Logs/build-macos.log"
+OPT_LOG_PATH="$PROJECT_ROOT/Logs/optimize-macos-assets.log"
 
 DO_LAUNCH=0
+DO_OPTIMIZE=0
+DO_DMG=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --launch) DO_LAUNCH=1; shift ;;
+    --optimize-assets) DO_OPTIMIZE=1; shift ;;
+    --dmg) DO_DMG=1; shift ;;
     -h|--help)
-      sed -n '3,7p' "$0"
+      sed -n '3,9p' "$0"
       exit 0
       ;;
     *)
@@ -37,6 +45,18 @@ echo "==> Running pre-flight script & asset audit..."
 python3 "$SCRIPT_DIR/audit_scripts.py"
 
 mkdir -p "$PROJECT_ROOT/Logs" "$PROJECT_ROOT/Builds"
+
+if [[ "$DO_OPTIMIZE" -eq 1 ]]; then
+  echo "==> Running macOS Metal asset optimization (BC7 textures + Vorbis/Streaming audio)..."
+  "$UNITY_BIN" \
+    -batchmode -nographics -quit \
+    -projectPath "$PROJECT_ROOT" \
+    -buildTarget OSXUniversal \
+    -executeMethod OptimizeMacOSAssets.PerformOptimization \
+    -logFile "$OPT_LOG_PATH"
+  grep "\[OptimizeMacOSAssets\]" "$OPT_LOG_PATH" || true
+fi
+
 echo "==> Building native macOS ARM64 (Metal) .app with Unity 6 (6000.6.12f1)..."
 "$UNITY_BIN" \
   -batchmode -nographics -quit \
@@ -59,6 +79,22 @@ echo "==> Verifying native Mach-O architecture:"
 MAIN_BIN="$(find "$APP_PATH/Contents/MacOS" -maxdepth 1 -type f -perm +111 | head -n 1)"
 if [[ -n "$MAIN_BIN" ]]; then
   file "$MAIN_BIN"
+fi
+
+if [[ "$DO_DMG" -eq 1 ]]; then
+  echo "==> Packaging compressed macOS DMG installer..."
+  STAGING_DIR="$(mktemp -d)"
+  trap 'rm -rf "$STAGING_DIR"' EXIT
+  cp -R "$APP_PATH" "$STAGING_DIR/UndeadSlayer.app"
+  ln -s /Applications "$STAGING_DIR/Applications"
+  rm -f "$DMG_PATH"
+  hdiutil create \
+    -volname "Undead Slayer macOS" \
+    -srcfolder "$STAGING_DIR" \
+    -ov -format UDZO \
+    "$DMG_PATH" >/dev/null
+  echo "==> DMG ready: $DMG_PATH"
+  du -sh "$DMG_PATH"
 fi
 
 if [[ "$DO_LAUNCH" -eq 1 ]]; then

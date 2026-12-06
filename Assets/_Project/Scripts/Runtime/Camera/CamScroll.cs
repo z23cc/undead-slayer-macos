@@ -1,10 +1,13 @@
 using UnityEngine;
 
 /// <summary>
-/// 世界地图/选关界面的正交摄像机控制器，负责拖拽平移、自动聚焦关卡节点及全图缩放动画。
+/// 世界地图/选关界面的宽屏正交摄像机控制器，负责拖拽平移、自动聚焦关卡节点、全图缩放动画与宽屏无黑边适配。
 /// </summary>
 public class CamScroll : MonoBehaviour
 {
+	/// <summary>世界地图底图网格（Plane01_10 × scale 23）的安全半宽/半高边界（实测 ±3.579）。</summary>
+	private const float MapHalfExtent = 3.55f;
+
 	private bool stopmove;
 
 	private bool scrollOn;
@@ -31,26 +34,74 @@ public class CamScroll : MonoBehaviour
 
 	private Transform target;
 
-	private float current_camsize = 1f;
+	private Camera myCam;
 
-	private float camsize = 1f;
+	private float current_camsize = 1.2f;
+
+	private float camsize = 1.2f;
 
 	private bool camsizechange;
 
 	private int movecamspeed = 7;
 
+	private float lastAspect = -1f;
+
 	private void Awake()
 	{
 		mytransform = base.transform;
+		myCam = base.GetComponent<Camera>();
 	}
 
 	/// <summary>
-	/// 初始化正交投影矩阵并恢复上次保存的地图摄像机位置。
+	/// 按当前有效宽屏比例初始化正交投影矩阵，并恢复且安全钳制上次保存的地图摄像机位置。
 	/// </summary>
 	private void Start()
 	{
-		base.GetComponent<Camera>().projectionMatrix = Matrix4x4.Ortho(-1.8f, 1.8f, -1.2f, 1.2f, 0.3f, 5f);
-		mytransform.position = PlayerPrefsX.GetVector3("uiCampos");
+		current_camsize = 1.2f;
+		camsize = 1.2f;
+		ApplyMapProjection();
+		mytransform.position = ClampMapPosition(PlayerPrefsX.GetVector3("uiCampos"));
+	}
+
+	private float GetEffectiveAspect()
+	{
+		return Mathf.Max(ScreenAdapter.ReferenceAspect, ScreenAdapter.Active3DAspect);
+	}
+
+	private float GetEffectiveHalfHeight()
+	{
+		float aspect = GetEffectiveAspect();
+		return Mathf.Min(current_camsize, MapHalfExtent / aspect);
+	}
+
+	private void ApplyMapProjection()
+	{
+		if (myCam == null)
+		{
+			myCam = base.GetComponent<Camera>();
+		}
+		if (myCam == null)
+		{
+			return;
+		}
+		float aspect = GetEffectiveAspect();
+		lastAspect = aspect;
+		float halfH = GetEffectiveHalfHeight();
+		float halfW = halfH * aspect;
+		myCam.projectionMatrix = Matrix4x4.Ortho(0f - halfW, halfW, 0f - halfH, halfH, 0.1f, 5f);
+	}
+
+	private Vector3 ClampMapPosition(Vector3 pos)
+	{
+		float aspect = GetEffectiveAspect();
+		float halfH = GetEffectiveHalfHeight();
+		float halfW = halfH * aspect;
+		float maxX = Mathf.Min(1.7f, Mathf.Max(0f, MapHalfExtent - halfW));
+		float maxY = Mathf.Min(2.3f, Mathf.Max(0f, MapHalfExtent - halfH));
+		pos.x = Mathf.Clamp(pos.x, 0f - maxX, maxX);
+		pos.y = Mathf.Clamp(pos.y, 0f - maxY, maxY);
+		pos.z = 1f;
+		return pos;
 	}
 
 	/// <summary>
@@ -89,10 +140,7 @@ public class CamScroll : MonoBehaviour
 		{
 			stopmove = false;
 			camsize = 1.2f;
-			targetpos = _pos;
-			targetpos[0] = Mathf.Clamp(targetpos[0], -1.7f, 1.7f);
-			targetpos[1] = Mathf.Clamp(targetpos[1], -2.3f, 2.3f);
-			targetpos[2] = 1f;
+			targetpos = ClampMapPosition(_pos);
 			movedelay = 0.8f;
 			movecamspeed = 3;
 		}
@@ -104,10 +152,7 @@ public class CamScroll : MonoBehaviour
 	public void MoveTarget(Transform _target, bool _isevent)
 	{
 		target = _target;
-		targetpos = _target.position;
-		targetpos[0] = Mathf.Clamp(targetpos[0], -1.7f, 1.7f);
-		targetpos[1] = Mathf.Clamp(targetpos[1], -2.3f, 2.3f);
-		targetpos[2] = 1f;
+		targetpos = ClampMapPosition(_target.position);
 		movedelay = 0.6f;
 		tempx = 0f;
 		tempy = 0f;
@@ -126,10 +171,17 @@ public class CamScroll : MonoBehaviour
 	}
 
 	/// <summary>
-	/// 每帧更新摄像机的目标插值移动、触摸/鼠标拖拽平移及正交视野缩放。
+	/// 每帧更新摄像机的宽屏投影、目标插值移动、触摸/鼠标拖拽平移及正交视野缩放。
 	/// </summary>
 	private void Update()
 	{
+		float aspect = GetEffectiveAspect();
+		if (!Mathf.Approximately(lastAspect, aspect))
+		{
+			ApplyMapProjection();
+			mytransform.position = ClampMapPosition(mytransform.position);
+		}
+
 		if (movedelay > 0f)
 		{
 			movedelay -= Time.deltaTime;
@@ -145,6 +197,10 @@ public class CamScroll : MonoBehaviour
 		{
 			if (stopmove)
 			{
+				if (camsizechange)
+				{
+					UpdateZoomProjection();
+				}
 				return;
 			}
 			if (Input.GetMouseButtonDown(0))
@@ -171,18 +227,22 @@ public class CamScroll : MonoBehaviour
 			}
 			tempx += currentCampos.x;
 			tempy += currentCampos.y;
-			tempx = Mathf.Clamp(tempx, -1.7f, 1.7f);
-			tempy = Mathf.Clamp(tempy, -2.3f, 2.3f);
-			mytransform.position = new Vector3(tempx, tempy, 1f);
+			mytransform.position = ClampMapPosition(new Vector3(tempx, tempy, 1f));
 		}
 		if (camsizechange)
 		{
-			if (current_camsize == camsize)
-			{
-				camsizechange = false;
-			}
-			current_camsize = Mathf.MoveTowards(current_camsize, camsize, Time.deltaTime * 3f);
-			base.GetComponent<Camera>().projectionMatrix = Matrix4x4.Ortho(-1.5f * current_camsize, 1.5f * current_camsize, 0f - current_camsize, current_camsize, 0.1f, 5f);
+			UpdateZoomProjection();
 		}
+	}
+
+	private void UpdateZoomProjection()
+	{
+		if (Mathf.Approximately(current_camsize, camsize))
+		{
+			camsizechange = false;
+		}
+		current_camsize = Mathf.MoveTowards(current_camsize, camsize, Time.deltaTime * 3f);
+		ApplyMapProjection();
+		mytransform.position = ClampMapPosition(mytransform.position);
 	}
 }

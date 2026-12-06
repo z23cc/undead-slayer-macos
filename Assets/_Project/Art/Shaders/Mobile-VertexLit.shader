@@ -56,5 +56,37 @@ SubShader {
 		}
 		ENDCG
 	}
+
+	Pass {
+		Name "ShadowCaster"
+		Tags { "LightMode" = "ShadowCaster" }
+		ZWrite On
+		ZTest LEqual
+		ColorMask 0
+
+		CGPROGRAM
+		#pragma vertex vertShadow
+		#pragma fragment fragShadow
+		#pragma multi_compile_shadowcaster
+		#include "UnityCG.cginc"
+
+		struct v2fShadow
+		{
+			V2F_SHADOW_CASTER;
+		};
+
+		v2fShadow vertShadow(appdata_base v)
+		{
+			v2fShadow o;
+			TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
+			return o;
+		}
+
+		fixed4 fragShadow(v2fShadow i) : SV_Target
+		{
+			SHADOW_CASTER_FRAGMENT(i)
+		}
+		ENDCG
+	}
 }
 }

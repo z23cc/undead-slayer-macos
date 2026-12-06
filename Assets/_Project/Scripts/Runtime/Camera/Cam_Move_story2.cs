@@ -28,12 +28,17 @@ public class Cam_Move_story2 : MonoBehaviour
 
 	private string speech;
 
+	private Camera myCam;
+
+	private float lastAspect = -1f;
+
 	/// <summary>
 	/// 初始化 30° 透视投影矩阵，并按通关进度选择新档序章或尾声版本的夏侯惇立绘与台词。
 	/// </summary>
 	private void Start()
 	{
-		base.GetComponent<Camera>().projectionMatrix = Matrix4x4.Perspective(30f, ScreenAdapter.ScreenAspect, 0.01f, 10f);
+		myCam = base.GetComponent<Camera>();
+		UpdateProjectionIfNeeded();
 		language = PlayerPrefs.GetInt("language");
 		chaname = Language.intxt[language, 71] + " , 26 " + Language.intxt[language, 361];
 		int maxStageIndex = Crypto.Load_int_key(SaveKeys.MaxStageIndex);
@@ -57,11 +62,26 @@ public class Cam_Move_story2 : MonoBehaviour
 		color_alpha = 0f;
 	}
 
+	private void UpdateProjectionIfNeeded()
+	{
+		if (myCam == null)
+		{
+			return;
+		}
+		float aspect = ScreenAdapter.Active3DAspect;
+		if (!Mathf.Approximately(lastAspect, aspect))
+		{
+			lastAspect = aspect;
+			myCam.projectionMatrix = Matrix4x4.Perspective(30f, aspect, 0.01f, 10f);
+		}
+	}
+
 	/// <summary>
 	/// 驱动镜头沿 -Z 方向加速后拉并在 z &lt; -4f 时触发 2 秒转场，同时控制立绘透明度渐变。
 	/// </summary>
 	private void Update()
 	{
+		UpdateProjectionIfNeeded();
 		updelay += Time.deltaTime * 0.1f;
 		base.transform.position -= new Vector3(0f, 0f, 1f) * Time.deltaTime * updelay;
 		if (base.transform.position.z < -4f && !trans)
@@ -69,6 +89,11 @@ public class Cam_Move_story2 : MonoBehaviour
 			GameObject.Find("scene_trans").GetComponent<Story_trans>().ScreenOn(2f);
 			trans = true;
 			updelay = 0f;
+		}
+		if (!trans && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton0)))
+		{
+			GameObject.Find("scene_trans").GetComponent<Story_trans>().ScreenOn(1f);
+			trans = true;
 		}
 		if (showcut)
 		{

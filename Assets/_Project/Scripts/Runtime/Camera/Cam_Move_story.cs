@@ -31,6 +31,10 @@ public class Cam_Move_story : MonoBehaviour
 
 	private int language;
 
+	private Camera childCam;
+
+	private float lastAspect = -1f;
+
 	private void Awake()
 	{
 		mytransform = base.transform;
@@ -61,7 +65,22 @@ public class Cam_Move_story : MonoBehaviour
 		}
 		else
 		{
-			mytransform.GetChild(0).GetComponent<Camera>().projectionMatrix = Matrix4x4.Perspective(60f, ScreenAdapter.ScreenAspect, 0.01f, 5f);
+			childCam = mytransform.GetChild(0).GetComponent<Camera>();
+			UpdateChildProjectionIfNeeded();
+		}
+	}
+
+	private void UpdateChildProjectionIfNeeded()
+	{
+		if (childCam == null)
+		{
+			return;
+		}
+		float aspect = ScreenAdapter.Active3DAspect;
+		if (!Mathf.Approximately(lastAspect, aspect))
+		{
+			lastAspect = aspect;
+			childCam.projectionMatrix = Matrix4x4.Perspective(60f, aspect, 0.01f, 5f);
 		}
 	}
 
@@ -78,6 +97,10 @@ public class Cam_Move_story : MonoBehaviour
 	/// </summary>
 	private void Update()
 	{
+		if (!story_final)
+		{
+			UpdateChildProjectionIfNeeded();
+		}
 		updelay += Time.deltaTime * 0.04f;
 		mytransform.position += Vector3.up * Time.deltaTime * updelay;
 		if (mytransform.position.y > 0.5f && !trans)

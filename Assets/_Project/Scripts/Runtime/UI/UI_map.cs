@@ -1153,6 +1153,12 @@ public class UI_map : MonoBehaviour
 					dragposX = Mathf.Min(dragposX, 0f);
 					dragposX = Mathf.Max(dragposX, -452f);
 				}
+				// PC 鼠标滚轮 / 触控板横向滚动副将列表
+				float generalWheel = Input.mouseScrollDelta.y - Input.mouseScrollDelta.x;
+				if (Mathf.Abs(generalWheel) > 0.01f)
+				{
+					dragposX = Mathf.Clamp(dragposX + generalWheel * 28f, -452f, 0f);
+				}
 				// 内功传承动画阶段机（pop_general）：5=材料飞入, 6=入场缩放, 7=粒子与经验滚动升级, 8=传承台词, 9=消散并清除材料副将, 10=结算属性增幅
 				if (pop_general >= 8)
 				{
@@ -1392,11 +1398,18 @@ public class UI_map : MonoBehaviour
 			return;
 		}
 		GUI.skin = basicSkin;
-		GUI.matrix = ScreenAdapter.GuiMatrix;
 		if (zoom_total > 0)
 		{
 			return;
 		}
+		if (option || pause)
+		{
+			ScreenAdapter.DrawFullScreenDim(0.58f);
+		}
+		GUI.matrix = ScreenAdapter.GuiMatrix;
+		GUI.BeginGroup(new Rect(0f, 0f, ScreenAdapter.ReferenceWidth, ScreenAdapter.ReferenceHeight));
+		try
+		{
 		if (confirm > 0)
 		{
 			iconactive = false;
@@ -1462,12 +1475,10 @@ public class UI_map : MonoBehaviour
 				vol_master = (ScreenAdapter.ScreenToLogicalX(Input.mousePosition.x) - 214f) / 126f;
 				vol_master = Mathf.Clamp(vol_master, 0f, 1f);
 			}
-			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), black);
-			GUI.DrawTexture(Crypto.Rect2(112f, 85f, 256f, 256f), bg_option);
-			GUI.Label(Crypto.Rect2(128f, 108f, 70f, 16f), Language.intxt[language, 302], "txt12_w");
-			GUI.Label(Crypto.Rect2(128f, 143f, 70f, 16f), Language.intxt[language, 244], "txt12_w");
-			GUI.Label(Crypto.Rect2(128f, 180f, 70f, 16f), Language.intxt[language, 245], "txt12_w");
-			if (GUI.Button(Crypto.Rect2(212f, 172f, 128f, 32f), Language.intxt[language, 246], sel_lang))
+			GUI.DrawTexture(Crypto.Rect2(112f, 52f, 256f, 268f), bg_option);
+			GUI.Label(Crypto.Rect2(128f, 72f, 70f, 16f), Language.intxt[language, 302], "txt12_w");
+			GUI.Label(Crypto.Rect2(128f, 104f, 70f, 16f), Language.intxt[language, 244], "txt12_w");
+			if (GUI.Button(Crypto.Rect2(124f, 134f, 58f, 26f), Language.intxt[language, 246], bt_yesno))
 			{
 				if (sound_UI != null)
 				{
@@ -1476,7 +1487,42 @@ public class UI_map : MonoBehaviour
 				language = (language + 1) % 2;
 				PlayerPrefs.SetInt("language", language);
 			}
-			if (GUI.RepeatButton(Crypto.Rect2(200f, 101f, 152f, 32f), string.Empty, bar_slide))
+			if (GUI.Button(Crypto.Rect2(186f, 134f, 82f, 26f), GraphicsRemaster.GetToggleLabel(language, true), bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(0);
+				}
+				GraphicsRemaster.Toggle();
+			}
+			if (GUI.Button(Crypto.Rect2(272f, 134f, 82f, 26f), VirtualGamepad.GetToggleLabel(language, true), bt_yesno))
+			{
+				if (sound_UI != null)
+				{
+					script_soundUI.SoundOn(0);
+				}
+				VirtualGamepad.Toggle();
+			}
+			if (DesktopPlatform.IsDesktop)
+			{
+				if (GUI.Button(Crypto.Rect2(124f, 164f, 92f, 26f), DesktopPlatform.GetDisplayModeLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					DesktopPlatform.ToggleFullscreen();
+				}
+				if (GUI.Button(Crypto.Rect2(220f, 164f, 134f, 26f), DesktopPlatform.GetResolutionLabel(language, true), bt_yesno))
+				{
+					if (sound_UI != null)
+					{
+						script_soundUI.SoundOn(0);
+					}
+					DesktopPlatform.CycleResolution(1);
+				}
+			}
+			if (GUI.RepeatButton(Crypto.Rect2(200f, 65f, 152f, 32f), string.Empty, bar_slide))
 			{
 				slideon2 = true;
 			}
@@ -1485,8 +1531,8 @@ public class UI_map : MonoBehaviour
 				AudioListener.volume = vol_master;
 				slideon2 = false;
 			}
-			GUI.DrawTexture(Crypto.Rect2(vol_master * 126f + 206f, 109f, 16f, 16f), ico_slide);
-			if (GUI.RepeatButton(Crypto.Rect2(200f, 136f, 152f, 32f), string.Empty, bar_slide))
+			GUI.DrawTexture(Crypto.Rect2(vol_master * 126f + 206f, 73f, 16f, 16f), ico_slide);
+			if (GUI.RepeatButton(Crypto.Rect2(200f, 97f, 152f, 32f), string.Empty, bar_slide))
 			{
 				slideon = true;
 			}
@@ -1495,8 +1541,8 @@ public class UI_map : MonoBehaviour
 				script_soundUI.SetBGM(vol_bgm);
 				slideon = false;
 			}
-			GUI.DrawTexture(Crypto.Rect2(vol_bgm * 126f + 206f, 144f, 16f, 16f), ico_slide);
-			if (GUI.Button(Crypto.Rect2(208f, 210f, 64f, 32f), Language.intxt[language, 0], bt_yesno))
+			GUI.DrawTexture(Crypto.Rect2(vol_bgm * 126f + 206f, 105f, 16f, 16f), ico_slide);
+			if (GUI.Button(Crypto.Rect2(204f, 196f, 72f, 28f), Language.intxt[language, 0], bt_yesno))
 			{
 				if (sound_UI != null)
 				{
@@ -1509,7 +1555,6 @@ public class UI_map : MonoBehaviour
 		}
 		else if (pause)
 		{
-			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), black);
 			stageon = 0;
 			if (GUI.Button(Crypto.Rect2(112f, 80f, 256f, 64f), Language.intxt[language, 30], pausemenu))
 			{
@@ -3170,6 +3215,11 @@ public class UI_map : MonoBehaviour
 		else if (confirm == 10)
 		{
 			GUI.DrawTexture(Crypto.Rect2(174f, 122f, icon_size * 64, icon_size * 64), please_touch);
+		}
+		}
+		finally
+		{
+			GUI.EndGroup();
 		}
 	}
 

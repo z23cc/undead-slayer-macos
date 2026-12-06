@@ -340,16 +340,31 @@ public static class VirtualGamepad
 			}
 			else
 			{
+				bool lbHeld = Input.GetKey(KeyCode.JoystickButton4);
+				if (lbHeld && activeHero != null)
+				{
+					// 实体手柄技能组合键：按住 LB + A/B/X/Y/RB 施放技能 1~5，LB + Back/L3/R3 召唤飞鹰宠物技
+					if (Input.GetKeyDown(KeyCode.JoystickButton0)) activeHero.TriggerDesktopSkill(0);
+					else if (Input.GetKeyDown(KeyCode.JoystickButton1)) activeHero.TriggerDesktopSkill(1);
+					else if (Input.GetKeyDown(KeyCode.JoystickButton2)) activeHero.TriggerDesktopSkill(2);
+					else if (Input.GetKeyDown(KeyCode.JoystickButton3)) activeHero.TriggerDesktopSkill(3);
+					else if (Input.GetKeyDown(KeyCode.JoystickButton5)) activeHero.TriggerDesktopSkill(4);
+					else if (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8) || Input.GetKeyDown(KeyCode.JoystickButton9))
+					{
+						activeHero.TriggerDesktopPet(1);
+					}
+				}
+
 				if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftShift)
-					|| Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton5))
+					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton5))))
 				{
 					dodgePending = true;
 				}
-				if (Input.GetKey(KeyCode.J) || Input.GetKey(KeyCode.JoystickButton0))
+				if (Input.GetKey(KeyCode.J) || (!lbHeld && Input.GetKey(KeyCode.JoystickButton0)))
 				{
 					hwChargeHeld = true;
 				}
-				if (Input.GetKeyDown(KeyCode.J) || Input.GetKeyDown(KeyCode.JoystickButton0))
+				if (Input.GetKeyDown(KeyCode.J) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton0)))
 				{
 					if (activeHero != null && activeHero.IsExQteActive)
 					{
@@ -357,7 +372,7 @@ public static class VirtualGamepad
 					}
 				}
 				if (Input.GetKeyDown(KeyCode.K) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.L)
-					|| Input.GetKeyDown(KeyCode.JoystickButton2) || Input.GetKeyDown(KeyCode.JoystickButton3))
+					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton2) || Input.GetKeyDown(KeyCode.JoystickButton3))))
 				{
 					grabPending = true;
 				}
@@ -368,9 +383,18 @@ public static class VirtualGamepad
 					else if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) activeHero.TriggerDesktopSkill(2);
 					else if (Input.GetKeyDown(KeyCode.Alpha4) || Input.GetKeyDown(KeyCode.Keypad4)) activeHero.TriggerDesktopSkill(3);
 					else if (Input.GetKeyDown(KeyCode.Alpha5) || Input.GetKeyDown(KeyCode.Keypad5)) activeHero.TriggerDesktopSkill(4);
-					else if (Input.GetKeyDown(KeyCode.Q)) activeHero.TriggerDesktopGeneralSwitch();
-					else if (Input.GetKeyDown(KeyCode.R)) activeHero.TriggerDesktopPet(0);
-					else if (Input.GetKeyDown(KeyCode.F)) activeHero.TriggerDesktopPet(1);
+					else if (Input.GetKeyDown(KeyCode.Q) || (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8))))
+					{
+						activeHero.TriggerDesktopGeneralSwitch();
+					}
+					else if (Input.GetKeyDown(KeyCode.R) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton9)))
+					{
+						activeHero.TriggerDesktopPet(0);
+					}
+					else if (Input.GetKeyDown(KeyCode.F))
+					{
+						activeHero.TriggerDesktopPet(1);
+					}
 				}
 			}
 
@@ -397,13 +421,13 @@ public static class VirtualGamepad
 			float w = Screen.width;
 			float h = Screen.height;
 
-			// EX QTE 窗口期在底部中央弹出金色脉动「[J] 追击!」提示
+			// EX QTE 窗口期在底部中央弹出金色脉动「[J] 追击!」提示（高分 Retina 屏自适应缩放）
 			if (!isRideMode && activeHero != null && activeHero.IsExQteActive)
 			{
 				float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 20f);
-				float qteW = Mathf.Clamp(w * 0.24f, 220f, 380f);
-				float qteH = Mathf.Clamp(h * 0.065f, 44f, 72f);
-				Rect qteRect = new Rect((w - qteW) * 0.5f, h - qteH - Mathf.Max(52f, h * 0.08f), qteW, qteH);
+				float qteW = Mathf.Clamp(ScreenAdapter.ViewportWidth * 0.34f, 220f, 680f);
+				float qteH = Mathf.Clamp(h * 0.065f, 44f, 128f);
+				Rect qteRect = new Rect((w - qteW) * 0.5f, h - qteH - Mathf.Max(52f, h * 0.082f), qteW, qteH);
 				GUI.color = new Color(0.18f, 0.11f, 0.02f, 0.78f * pulse);
 				GUI.DrawTexture(qteRect, hintBgTex);
 				string qteText = (lang == 1) ? "[J] 追击!" : "[J] EX COMBO!";
@@ -430,9 +454,10 @@ public static class VirtualGamepad
 					: "WASD Move  |  Space/RMB Roll  |  J Charge/EX  |  K Grab  |  1-5 Skills  |  Q Ally  |  R/F Pet  |  Cmd+F Full  |  H Hide";
 			}
 
-			float barH = Mathf.Clamp(h * 0.036f, 26f, 40f);
-			float barW = Mathf.Min(w * 0.94f, Mathf.Max(780f, w * 0.74f));
-			Rect barRect = new Rect((w - barW) * 0.5f, h - barH - 8f, barW, barH);
+			float barH = Mathf.Clamp(h * 0.036f, 28f, 76f);
+			float barW = Mathf.Min(w * 0.94f, Mathf.Max(ScreenAdapter.ViewportWidth * 0.96f, w * 0.76f));
+			float bottomMargin = Mathf.Clamp(h * 0.008f, 6f, 18f);
+			Rect barRect = new Rect((w - barW) * 0.5f, h - barH - bottomMargin, barW, barH);
 			GUI.color = new Color(0.04f, 0.06f, 0.10f, 0.62f);
 			GUI.DrawTexture(barRect, hintBgTex);
 			DrawShadowedLabel(barRect, hintText, hintStyle, new Color(0.94f, 0.92f, 0.86f, 0.92f));
@@ -456,7 +481,7 @@ public static class VirtualGamepad
 			cachedHeight = Screen.height;
 			hintStyle = new GUIStyle(GUI.skin.label);
 			hintStyle.alignment = TextAnchor.MiddleCenter;
-			hintStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.0175f), 13, 24);
+			hintStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.0175f), 13, 44);
 			hintStyle.normal.textColor = Color.white;
 			if (cachedUiFont != null)
 			{
@@ -465,7 +490,7 @@ public static class VirtualGamepad
 
 			qteStyle = new GUIStyle(hintStyle);
 			qteStyle.fontStyle = FontStyle.Bold;
-			qteStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.034f), 22, 46);
+			qteStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(Screen.height * 0.034f), 22, 80);
 		}
 
 		private void EnsureTextures()

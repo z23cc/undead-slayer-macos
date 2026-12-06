@@ -31,6 +31,7 @@ public class WeaponStat : MonoBehaviour
 
 	private int bottom_weaponicon;
 
+	[System.NonSerialized]
 	public weapon[] wi = new weapon[25];
 
 	private int[] extractseed = new int[6];

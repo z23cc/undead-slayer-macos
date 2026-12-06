@@ -9,6 +9,7 @@ public class DB_Skill : MonoBehaviour
 	/// 技能配置二维数组：[技能编号 0~19, 技能等级 0~4]。
 	/// 字段约定：_txtkind（0=伤害倍率%，1=增益持续秒数，2=即死概率%）；_pricekind（0=金币，1=曲玉）；_kind（施法前摇动作类型 1~4）。
 	/// </summary>
+	[System.NonSerialized]
 	public skillset[,] ss = new skillset[20, 5];
 
 	/// <summary>初始化全部 20 个主角技能 × 5 个强化等级的静态配置数据。</summary>

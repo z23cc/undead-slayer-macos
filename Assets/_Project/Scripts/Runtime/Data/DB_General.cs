@@ -8,6 +8,7 @@ public class DB_General : MonoBehaviour
 	/// <summary>
 	/// 30 名副将的配置数组（索引 0~19 为带专属技能的高阶/有名副将，20~29 为无专属主动技能的普通副将）。
 	/// </summary>
+	[System.NonSerialized]
 	public generalset[] gs = new generalset[30];
 
 	/// <summary>

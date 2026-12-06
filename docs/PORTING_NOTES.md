@@ -142,6 +142,34 @@
 3. **Assembly Definitions（`.asmdef`）模块化**：建立 `UndeadSlayer.Plugins.OfflineBilling`、`UndeadSlayer.Runtime` 与 `UndeadSlayer.Editor` 三层显式程序集边界，并同步更新 `Assets/_Project/Settings/link.xml`、`ProjectSettings/EditorBuildSettings.asset` 及 `tools/` 脚本。
 4. **工程规范文件**：补齐标准 Unity 6 `.gitattributes`（含 `UnityYAMLMerge` 规则与二进制保护）、`.editorconfig` 及完整 `.gitignore`。
 
+---
+
+## 12. 桌面端分辨率、Retina 与宽屏全面适配优化
+1. **Retina 安全的桌面分辨率管理与持久化（`DesktopPlatform.cs`）**：
+   - 基于 Unity 6 `Screen.mainWindowDisplayInfo` 读取当前显示器的物理像素与安全工作区（`workArea`），修复原逻辑在 2× Retina 屏退出全屏时被封顶在 1080 物理像素导致窗口过小的问题；首次启动按工作区自动计算舒适窗口尺寸，支持常用 16:9 / 16:10 / 3:2 无黑边 / 21:9 档位切换，并持久化保存全屏偏好与鼠标拖拽后的窗口大小（0.6 秒防抖）。
+   - 在标题设置（`UI_intro`）、大地图设置（`UI_map`）与战斗设置（`UI_Ingame_GUI`）统一新增「全屏/窗口」与「分辨率」切换按钮。
+2. **全相机动态宽高比与超宽屏防护**：
+   - 修复 `Cam_Loading`、`Cam_Loading_Story`、`Cam_Move_story`、`Cam_Move_story2` 运行中改分辨率或切全屏时不刷新 `projectionMatrix` 导致的画面拉伸。
+   - `ScreenAdapter` 将 3D/大地图宽屏视口安全封顶在 `21:9`（`2.4f`），`Cam_Move` 在 `aspect > 1.85f` 时动态收紧水平移动边界，避免超宽屏露出战场边缘。
+3. **大地图真宽屏展开、高分提示条缩放与精致桌面画框**：
+   - `Map` 世界大地图升级为真宽屏正交视野（`CamScroll` 动态同步宽高比并按底图实际 `±3.55` 边界钳制，16:10 / 16:9 / 21:9 零黑边）；同步为 `UI_map`、`Scenario`、`UI_cashshop`、`UI_Ingame_GUI`、`RankingUI`、`QuitGUI` 补齐 3:2 IMGUI 裁剪与全屏暗化/宽屏电影遮幅。
+   - 纯 2D 3:2 菜单页与 32:9 超宽屏边缘将纯黑边升级为暗墨渐变 + 暖铜细边画框；修复 `VirtualGamepad` 在 4K/Retina 屏下底部键位提示条与 QTE 字号上限过低的问题，并消除 `BuildMacOS.cs` 的 Standalone 图标数量告警。
+
+---
+
+## 13. macOS 全面优化（桌面操控、Metal 软阴影、120Hz 插值、BC7/Vorbis 瘦身与绝对 0 告警）
+1. **桌面操控与系统融合**：
+   - 全量列表接入鼠标滚轮与触控板滑动：`UI_forge`、`UI_skill`、`UI_cashshop`（横向商品 + 纵向记录）、`UI_map`（副将列表）、`UI_archive` 与 `RankingUI`。
+   - 完整实体手柄战斗映射：`LB + A/B/X/Y/RB` 释放 1~5 号技能，`Select/L3` 切副将，`R3` / `LB+R3` 唤战宠，`Start` 暂停/返回；`Scenario` 与 `Cam_Move_story2` 支持 `Space`/`Enter`/`A` 推进与跳过剧情。
+   - `DesktopPlatform.OnApplicationFocus` 实现切后台自动静音 + 战斗自动暂停；`SaveBackup.OpenBackupFolder` 支持在设置页一键打开 Finder 存档目录。
+2. **Apple Silicon Metal 实时软阴影与 120Hz 平滑**：
+   - 为 4 个主力 3D 角色 Shader 增补 `ShadowCaster` 通道，为战场地面 `Mobile Lightmap Only.shader` 接入 `ForwardBase` 阴影采样（随 `_RemasterStrength` 实时 A/B 切换）；`GraphicsRemaster` 动态配置方向光 `VeryHigh` 软阴影并为战斗刚体启用 `RigidbodyInterpolation.Interpolate`。
+3. **绝对 0 告警与包体/显存深度瘦身**：
+   - 为全工程 16 个纯代码初始化的静态数据表与语言表字段补齐 `[System.NonSerialized]`，彻底消除全部 Unity 6 `UAC1001`/`UAC1009` Roslyn 分析器告警；移除 3 处局内强制 `GC.Collect()` 卡顿点及死代码 `CmBillingAndroidDemo.cs`。
+   - 新增 `OptimizeMacOSAssets.cs` 为 macOS Standalone 全量配置高质量 **BC7** 硬件纹理压缩与 **Vorbis / Streaming** 音频，并扩展 `tools/build_macos.sh --dmg` 支持一键生成压缩 `.dmg` 安装镜像。
+
+
+
 
 
 

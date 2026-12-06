@@ -10,6 +10,7 @@ public class DB_Monster : MonoBehaviour
 	/// <summary>
 	/// 16 种普通敌人的属性数组（由 AI_Enemy01 / AI_StoryEnemy 按 enemykind 索引读取）。
 	/// </summary>
+	[System.NonSerialized]
 	public monster[] enemy = new monster[16];
 
 	/// <summary>

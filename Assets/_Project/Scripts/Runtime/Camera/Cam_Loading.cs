@@ -20,15 +20,34 @@ public class Cam_Loading : MonoBehaviour
 
 	private int language;
 
+	private Camera myCam;
+
+	private float lastAspect = -1f;
+
 	/// <summary>
-	/// 固定 3:2 透视投影矩阵，定位战马目标并从提示表（索引 311~330）随机抽取一条加载提示。
+	/// 按当前屏幕有效宽屏比例初始化 50° 透视投影矩阵，定位战马目标并从提示表（索引 311~330）随机抽取一条加载提示。
 	/// </summary>
 	private void Start()
 	{
-		base.GetComponent<Camera>().projectionMatrix = Matrix4x4.Perspective(50f, ScreenAdapter.ScreenAspect, 0.01f, 20f);
+		myCam = base.GetComponent<Camera>();
+		UpdateProjectionIfNeeded();
 		horse = GameObject.Find("pet_horse_riding").transform;
 		language = PlayerPrefs.GetInt("language");
 		tip_idx = Random.Range(311, 331);
+	}
+
+	private void UpdateProjectionIfNeeded()
+	{
+		if (myCam == null)
+		{
+			return;
+		}
+		float aspect = ScreenAdapter.Active3DAspect;
+		if (!Mathf.Approximately(lastAspect, aspect))
+		{
+			lastAspect = aspect;
+			myCam.projectionMatrix = Matrix4x4.Perspective(50f, aspect, 0.01f, 20f);
+		}
 	}
 
 	/// <summary>
@@ -41,6 +60,7 @@ public class Cam_Loading : MonoBehaviour
 
 	private void Update()
 	{
+		UpdateProjectionIfNeeded();
 		if (!stopCam)
 		{
 			base.transform.LookAt(horse.position + new Vector3(-0.4f, 0.16f, 0f));

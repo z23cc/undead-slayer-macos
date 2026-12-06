@@ -8,6 +8,7 @@ public class DB_Archive : MonoBehaviour
 	/// <summary>
 	/// 成就配置数组（共 76 项）。
 	/// </summary>
+	[System.NonSerialized]
 	public archive[] aci = new archive[76];
 
 	/// <summary>

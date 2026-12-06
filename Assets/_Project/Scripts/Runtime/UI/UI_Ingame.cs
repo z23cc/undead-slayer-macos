@@ -479,7 +479,6 @@ public class UI_Ingame : MonoBehaviour
 			script_OnGUI.SetTutorial(4, 0);
 			tutorial = -1;
 		}
-		GC.Collect();
 	}
 
 	/// <summary>

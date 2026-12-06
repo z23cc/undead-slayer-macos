@@ -5,6 +5,7 @@ using UnityEngine;
 /// </summary>
 public class DB_PetSkill : MonoBehaviour
 {
+	[System.NonSerialized]
 	public petset[,] ps = new petset[2, 10];
 
 	/// <summary>

@@ -9,13 +9,16 @@ SubShader {
 
 	Pass {
 		Name "BASE"
+		Tags { "LightMode" = "ForwardBase" }
 		CGPROGRAM
 		#pragma vertex vert
 		#pragma fragment frag
+		#pragma multi_compile_fwdbase
 		#pragma multi_compile_fog
 		#pragma target 3.0
 
 		#include "UnityCG.cginc"
+		#include "AutoLight.cginc"
 
 		sampler2D _MainTex;
 		float4 _MainTex_ST;
@@ -36,6 +39,7 @@ SubShader {
 			float2 uv0 : TEXCOORD0;
 			float2 uv1 : TEXCOORD1;
 			UNITY_FOG_COORDS(2)
+			SHADOW_COORDS(3)
 		};
 
 		v2f vert(appdata v)
@@ -45,6 +49,7 @@ SubShader {
 			o.uv0 = TRANSFORM_TEX(v.uv0, _MainTex);
 			o.uv1 = TRANSFORM_TEX(v.uv1, _LightMap);
 			UNITY_TRANSFER_FOG(o, o.pos);
+			TRANSFER_SHADOW(o);
 			return o;
 		}
 
@@ -60,10 +65,12 @@ SubShader {
 				return fixed4(classicCol, 1.0);
 			}
 
-			// Preserve full original daylight brightness while gently enriching sunlit warmth & clean shadow hue
+			// Preserve full original daylight brightness while enriching sunlit warmth & soft Metal real-time cast shadows
 			half lmLum = dot(lm, half3(0.299h, 0.587h, 0.114h));
 			half3 cleanGrade = lerp(half3(0.97h, 0.99h, 1.04h), half3(1.06h, 1.04h, 1.00h), saturate(lmLum * 1.25h));
-			half3 remasterCol = classicCol * cleanGrade * 1.03h;
+			fixed shadowAtten = SHADOW_ATTENUATION(i);
+			half3 shadowTint = lerp(half3(0.68h, 0.71h, 0.78h), half3(1.0h, 1.0h, 1.0h), shadowAtten);
+			half3 remasterCol = classicCol * cleanGrade * 1.03h * shadowTint;
 
 			half3 col = lerp(classicCol, remasterCol, remaster);
 			UNITY_APPLY_FOG(i.fogCoord, col);

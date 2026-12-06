@@ -6,6 +6,7 @@ using UnityEngine;
 public class Language_Name : MonoBehaviour
 {
 	/// <summary>名称文本二维数组：[语言索引(0=英/1=中), 名称编号(0~105)]。</summary>
+	[System.NonSerialized]
 	public string[,] txt_name = new string[2, 106]
 	{
 		{

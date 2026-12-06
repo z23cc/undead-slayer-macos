@@ -6,6 +6,7 @@ using UnityEngine;
 public class Language_Scenario : MonoBehaviour
 {
 	/// <summary>剧情对白二维数组：[语言索引(0=英/1=中), 对白编号(0~811)]。</summary>
+	[System.NonSerialized]
 	public string[,] txt_scene = new string[2, 812]
 	{
 		{

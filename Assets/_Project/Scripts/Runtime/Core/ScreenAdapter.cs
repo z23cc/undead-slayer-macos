@@ -2,9 +2,10 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// 现代宽屏与刘海/挖孔安全区适配工具。
-/// 将原版 960x640（3:2）IMGUI 与 3D UI 相机保持原始比例居中映射在 Screen.safeArea 内，
-/// 消除 16:9 / 20:9 全面屏上的横向拉伸变形，同时保留 3D 战斗与过场主相机的真实宽高比全屏视野。
+/// 桌面宽屏（16:10 / 16:9 / 21:9 / 32:9）与高分 Retina 安全区适配总控。
+/// - 3D 战斗、3D 过场与世界大地图（Map）：主相机按真实宽屏宽高比铺满画面（最高支持 21:9 无黑边，32:9 超宽屏自动居中约束防穿帮）；
+/// - 3:2 菜单、养成、结算界面及 3D HUD 覆盖相机（Cam_UI）：保持原版 960×640（3:2）等比居中不拉伸，
+///   两侧以暗墨渐变 + 暖铜细边桌面画框收边，同时裁剪滑出边界的列表与立绘。
 /// </summary>
 public static class ScreenAdapter
 {
@@ -17,6 +18,9 @@ public static class ScreenAdapter
 	public const float LogicalHeight = 320f;
 
 	public const float ReferenceAspect = 1.5f;
+
+	/// <summary>3D 宽屏视野上限（覆盖 2560×1080 / 3440×1440 / 3840×1600 等标准 21:9 显示器，防止 32:9 带鱼屏露边穿帮）。</summary>
+	public const float Max3DAspect = 2.4f;
 
 	private static int cachedW = -1;
 
@@ -40,9 +44,17 @@ public static class ScreenAdapter
 
 	private static Rect normalizedViewport = new Rect(0f, 0f, 1f, 1f);
 
+	private static Rect widescreen3DViewport = new Rect(0f, 0f, 1f, 1f);
+
+	private static float active3DAspect = ReferenceAspect;
+
 	private static ScreenAdapterRunner runner;
 
 	private static Texture2D blackTex;
+
+	private static Texture2D frameGradTex;
+
+	private static Texture2D trimTex;
 
 	private static bool isFullscreen3DScene;
 
@@ -108,12 +120,33 @@ public static class ScreenAdapter
 		}
 	}
 
+	/// <summary>
+	/// 当前 3D / 大地图宽屏主相机的有效宽高比（自动封顶至 <see cref="Max3DAspect"/>，与 <see cref="Widescreen3DViewportRect"/> 严格匹配）。
+	/// </summary>
+	public static float Active3DAspect
+	{
+		get
+		{
+			RefreshIfNeeded();
+			return active3DAspect;
+		}
+	}
+
 	public static Rect NormalizedViewportRect
 	{
 		get
 		{
 			RefreshIfNeeded();
 			return normalizedViewport;
+		}
+	}
+
+	public static Rect Widescreen3DViewportRect
+	{
+		get
+		{
+			RefreshIfNeeded();
+			return widescreen3DViewport;
 		}
 	}
 
@@ -179,6 +212,24 @@ public static class ScreenAdapter
 	}
 
 	/// <summary>
+	/// 在宽屏场景弹出暂停/设置/商城窗口时，铺满物理屏幕绘制半透明暗化幕布，避免宽屏两侧保持高亮。
+	/// </summary>
+	public static void DrawFullScreenDim(float alpha)
+	{
+		if (alpha <= 0.001f)
+		{
+			return;
+		}
+		Matrix4x4 prevMat = GUI.matrix;
+		Color prevColor = GUI.color;
+		GUI.matrix = Matrix4x4.identity;
+		GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(alpha));
+		GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), GetBlackTexture());
+		GUI.color = prevColor;
+		GUI.matrix = prevMat;
+	}
+
+	/// <summary>
 	/// 以铺满整个物理屏幕宽度的电影上下黑边方式绘制遮幅（高度与 3:2 视口内的逻辑高度对齐）。
 	/// </summary>
 	public static void DrawFullScreenCinemaBars(Texture2D tex, float topLogicalHeight, float bottomLogicalHeight)
@@ -205,7 +256,7 @@ public static class ScreenAdapter
 	}
 
 	/// <summary>
-	/// 判断指定场景是否为全屏 3D 战斗或 3D 过场场景（允许画面铺满宽屏两侧）。
+	/// 判断指定场景是否启用真宽屏主相机视野（含 3D 战斗、3D 过场及世界大地图 Map）。
 	/// </summary>
 	public static bool IsFullscreen3DSceneName(string sceneName)
 	{
@@ -215,7 +266,8 @@ public static class ScreenAdapter
 			|| sceneName == "Loading"
 			|| sceneName == "Story_2"
 			|| sceneName == "Story_3"
-			|| sceneName == "Story_4";
+			|| sceneName == "Story_4"
+			|| sceneName == "Map";
 	}
 
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -263,7 +315,7 @@ public static class ScreenAdapter
 		scale = Mathf.Min(safe.width / ReferenceWidth, safe.height / ReferenceHeight);
 		viewportW = ReferenceWidth * scale;
 		viewportH = ReferenceHeight * scale;
-		// 在满足 SafeArea 安全区的前提下尽量几何居中，确保全面屏左右黑边对称且不侵入挖孔/刘海区
+		// 在满足 SafeArea 安全区的前提下尽量几何居中，确保左右画框对称且不侵入刘海区
 		viewportX = Mathf.Clamp(((float)w - viewportW) * 0.5f, safe.x, safe.xMax - viewportW);
 		viewportYBottom = Mathf.Clamp(((float)h - viewportH) * 0.5f, safe.y, safe.yMax - viewportH);
 		viewportYTop = h - (viewportYBottom + viewportH);
@@ -279,6 +331,20 @@ public static class ScreenAdapter
 			viewportW / (float)w,
 			viewportH / (float)h
 		);
+
+		float rawAspect = (float)w / (float)h;
+		if (rawAspect > Max3DAspect)
+		{
+			float wideW = (float)h * Max3DAspect;
+			float wideX = ((float)w - wideW) * 0.5f;
+			widescreen3DViewport = new Rect(wideX / (float)w, 0f, wideW / (float)w, 1f);
+			active3DAspect = Max3DAspect;
+		}
+		else
+		{
+			widescreen3DViewport = new Rect(0f, 0f, 1f, 1f);
+			active3DAspect = rawAspect;
+		}
 	}
 
 	private static Texture2D GetBlackTexture()
@@ -292,11 +358,44 @@ public static class ScreenAdapter
 		return blackTex;
 	}
 
+	private static Texture2D GetFrameGradientTexture()
+	{
+		if (frameGradTex == null)
+		{
+			const int h = 64;
+			frameGradTex = new Texture2D(1, h, TextureFormat.RGBA32, false);
+			frameGradTex.wrapMode = TextureWrapMode.Clamp;
+			frameGradTex.filterMode = FilterMode.Bilinear;
+			Color edgeColor = new Color(0.035f, 0.042f, 0.062f, 1f);
+			Color midColor = new Color(0.068f, 0.062f, 0.075f, 1f);
+			for (int y = 0; y < h; y++)
+			{
+				float t = (float)y / (float)(h - 1);
+				float bell = Mathf.Sin(t * Mathf.PI);
+				frameGradTex.SetPixel(0, y, Color.Lerp(edgeColor, midColor, bell * 0.85f));
+			}
+			frameGradTex.Apply();
+		}
+		return frameGradTex;
+	}
+
+	private static Texture2D GetTrimTexture()
+	{
+		if (trimTex == null)
+		{
+			trimTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+			trimTex.SetPixel(0, 0, new Color(0.62f, 0.48f, 0.25f, 0.42f));
+			trimTex.Apply();
+		}
+		return trimTex;
+	}
+
 	/// <summary>
-	/// 跨场景常驻的视口清屏与黑边遮罩组件：
-	/// 1. 挂载 depth=-100 的清屏相机，保证 3:2 视口外的宽屏边距始终清为纯黑、无帧缓冲残影；
-	/// 2. 场景加载或屏幕尺寸变化时同步各相机视口；
-	/// 3. 在 3:2 菜单/大地图/结算场景的 IMGUI 顶层绘制黑边遮罩，裁剪超出 0~960 边界的滑入立绘与滚动列表项。
+	/// 跨场景常驻的视口清屏与桌面画框遮幅组件：
+	/// 1. 挂载 depth=-100 的清屏相机，保证有效视口外始终清屏、无帧缓冲残影；
+	/// 2. 场景加载、屏幕分辨率变化或新相机动态实例化（如 CashShop）时自动同步各相机视口；
+	/// 3. 在 3:2 菜单/养成/结算场景（以及 32:9 超宽屏的 21:9 3D 两侧）绘制暗墨渐变桌面画框与暖铜细边，
+	///    同时裁剪超出 3:2 边界的滑入立绘与横向列表项。
 	/// </summary>
 	private class ScreenAdapterRunner : MonoBehaviour
 	{
@@ -308,11 +407,13 @@ public static class ScreenAdapter
 
 		private Rect lastAppliedSafe;
 
+		private int lastCameraCount = -1;
+
 		private void Awake()
 		{
 			backdropCam = gameObject.AddComponent<Camera>();
 			backdropCam.clearFlags = CameraClearFlags.SolidColor;
-			backdropCam.backgroundColor = Color.black;
+			backdropCam.backgroundColor = new Color(0.035f, 0.042f, 0.062f, 1f);
 			backdropCam.cullingMask = 0;
 			backdropCam.depth = -100f;
 			backdropCam.rect = new Rect(0f, 0f, 1f, 1f);
@@ -337,7 +438,10 @@ public static class ScreenAdapter
 		private void Update()
 		{
 			RefreshIfNeeded();
-			if (cachedW != lastAppliedW || cachedH != lastAppliedH || cachedSafeArea != lastAppliedSafe)
+			if (cachedW != lastAppliedW
+				|| cachedH != lastAppliedH
+				|| cachedSafeArea != lastAppliedSafe
+				|| Camera.allCamerasCount != lastCameraCount)
 			{
 				ApplyCamerasForCurrentMode();
 			}
@@ -357,6 +461,7 @@ public static class ScreenAdapter
 			lastAppliedSafe = cachedSafeArea;
 
 			Camera[] allCameras = Camera.allCameras;
+			lastCameraCount = allCameras.Length;
 			for (int i = 0; i < allCameras.Length; i++)
 			{
 				Camera c = allCameras[i];
@@ -366,19 +471,19 @@ public static class ScreenAdapter
 				}
 				if (isFullscreen3DScene)
 				{
-					// 全屏 3D 场景中仅将 3D UI 覆盖相机（Cam_UI）约束到安全区 3:2 视口，主战斗/过场相机保持全屏宽屏
+					// 宽屏 3D/大地图场景：3D UI 覆盖相机（Cam_UI）保持居中 3:2，主战斗/过场/地图相机使用宽屏视口（最高 21:9）
 					if (c.GetComponent<Cam_UI>() != null)
 					{
 						c.rect = normalizedViewport;
 					}
 					else
 					{
-						c.rect = new Rect(0f, 0f, 1f, 1f);
+						c.rect = widescreen3DViewport;
 					}
 				}
 				else
 				{
-					// 3:2 菜单、世界地图、养成与结算场景中所有相机统一对齐居中 3:2 安全视口
+					// 3:2 菜单、养成与结算场景中所有相机统一对齐居中 3:2 安全视口
 					c.rect = normalizedViewport;
 				}
 			}
@@ -388,41 +493,70 @@ public static class ScreenAdapter
 		{
 			// 必须在 Layout 与 Repaint 阶段均声明 GUI.depth，确保排序始终高于 CashShop(-10) 等浮层
 			GUI.depth = -100;
-			if (isFullscreen3DScene || Event.current.type != EventType.Repaint)
+			if (Event.current.type != EventType.Repaint)
 			{
 				return;
 			}
 			RefreshIfNeeded();
-			bool hasHorizontalBars = viewportX > 0.5f || (Screen.width - (viewportX + viewportW)) > 0.5f;
-			bool hasVerticalBars = viewportYTop > 0.5f || (Screen.height - (viewportYTop + viewportH)) > 0.5f;
-			if (!hasHorizontalBars && !hasVerticalBars)
+
+			float leftX;
+			float rightX;
+			float topY;
+			float bottomY;
+			if (isFullscreen3DScene)
+			{
+				if (widescreen3DViewport.x <= 0.001f && widescreen3DViewport.y <= 0.001f)
+				{
+					return;
+				}
+				leftX = widescreen3DViewport.x * Screen.width;
+				rightX = widescreen3DViewport.xMax * Screen.width;
+				topY = (1f - widescreen3DViewport.yMax) * Screen.height;
+				bottomY = (1f - widescreen3DViewport.y) * Screen.height;
+			}
+			else
+			{
+				leftX = viewportX;
+				rightX = viewportX + viewportW;
+				topY = viewportYTop;
+				bottomY = viewportYTop + viewportH;
+			}
+
+			bool hasLeft = leftX > 0.5f;
+			bool hasRight = (Screen.width - rightX) > 0.5f;
+			bool hasTop = topY > 0.5f;
+			bool hasBottom = (Screen.height - bottomY) > 0.5f;
+			if (!hasLeft && !hasRight && !hasTop && !hasBottom)
 			{
 				return;
 			}
-			// 使用最高前景优先级（最小 GUI.depth）绘制纯黑遮幅，裁剪超出 3:2 边界的滑入立绘与横向列表项
+
 			GUI.depth = -100;
 			GUI.matrix = Matrix4x4.identity;
 			GUI.color = Color.white;
-			Texture2D tex = GetBlackTexture();
-			if (viewportX > 0.5f)
+			Texture2D frameTex = GetFrameGradientTexture();
+			Texture2D trim = GetTrimTexture();
+			float trimWidth = Mathf.Max(1f, Mathf.Round(Screen.height / 720f));
+
+			if (hasLeft)
 			{
-				GUI.DrawTexture(new Rect(0f, 0f, viewportX, Screen.height), tex);
+				GUI.DrawTexture(new Rect(0f, 0f, leftX, Screen.height), frameTex);
+				GUI.DrawTexture(new Rect(leftX - trimWidth, topY, trimWidth, bottomY - topY), trim);
 			}
-			float rightX = viewportX + viewportW;
-			float rightW = Screen.width - rightX;
-			if (rightW > 0.5f)
+			if (hasRight)
 			{
-				GUI.DrawTexture(new Rect(rightX, 0f, rightW, Screen.height), tex);
+				GUI.DrawTexture(new Rect(rightX, 0f, Screen.width - rightX, Screen.height), frameTex);
+				GUI.DrawTexture(new Rect(rightX, topY, trimWidth, bottomY - topY), trim);
 			}
-			if (viewportYTop > 0.5f)
+			if (hasTop)
 			{
-				GUI.DrawTexture(new Rect(0f, 0f, Screen.width, viewportYTop), tex);
+				GUI.DrawTexture(new Rect(0f, 0f, Screen.width, topY), frameTex);
+				GUI.DrawTexture(new Rect(leftX, topY - trimWidth, rightX - leftX, trimWidth), trim);
 			}
-			float bottomY = viewportYTop + viewportH;
-			float bottomH = Screen.height - bottomY;
-			if (bottomH > 0.5f)
+			if (hasBottom)
 			{
-				GUI.DrawTexture(new Rect(0f, bottomY, Screen.width, bottomH), tex);
+				GUI.DrawTexture(new Rect(0f, bottomY, Screen.width, Screen.height - bottomY), frameTex);
+				GUI.DrawTexture(new Rect(leftX, bottomY, rightX - leftX, trimWidth), trim);
 			}
 		}
 	}

@@ -10,10 +10,29 @@ public class Cam_Loading_Story : MonoBehaviour
 
 	private Transform horse;
 
+	private Camera myCam;
+
+	private float lastAspect = -1f;
+
 	private void Start()
 	{
-		base.GetComponent<Camera>().projectionMatrix = Matrix4x4.Perspective(50f, ScreenAdapter.ScreenAspect, 0.01f, 20f);
+		myCam = base.GetComponent<Camera>();
+		UpdateProjectionIfNeeded();
 		horse = GameObject.Find("pet_horse_riding").transform;
+	}
+
+	private void UpdateProjectionIfNeeded()
+	{
+		if (myCam == null)
+		{
+			return;
+		}
+		float aspect = ScreenAdapter.Active3DAspect;
+		if (!Mathf.Approximately(lastAspect, aspect))
+		{
+			lastAspect = aspect;
+			myCam.projectionMatrix = Matrix4x4.Perspective(50f, aspect, 0.01f, 20f);
+		}
 	}
 
 	/// <summary>
@@ -26,6 +45,7 @@ public class Cam_Loading_Story : MonoBehaviour
 
 	private void Update()
 	{
+		UpdateProjectionIfNeeded();
 		if (!stopCam)
 		{
 			base.transform.LookAt(horse.position + new Vector3(-0.4f, 0.16f, 0f));

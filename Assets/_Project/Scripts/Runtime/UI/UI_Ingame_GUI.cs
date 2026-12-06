@@ -304,8 +304,7 @@ public class UI_Ingame_GUI : MonoBehaviour
 			}
 			color_alpha += Time.deltaTime;
 			color_alpha = Mathf.Clamp(color_alpha, 0f, 1f);
-			GUI.color = Color.black * color_alpha;
-			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), bg_pause);
+			ScreenAdapter.DrawFullScreenDim(0.72f * color_alpha);
 			if (count <= 9)
 			{
 				GUI.color = Color.white;
@@ -336,7 +335,6 @@ public class UI_Ingame_GUI : MonoBehaviour
 							// 同局每次复活所需玉数翻倍（1 -> 2 -> 4 ...）
 							require_jade *= 2;
 						}
-						GC.Collect();
 					}
 				}
 				else
@@ -373,18 +371,12 @@ public class UI_Ingame_GUI : MonoBehaviour
 				vol_master = (ScreenAdapter.ScreenToLogicalX(Input.mousePosition.x) - 214f) / 126f;
 				vol_master = Mathf.Clamp(vol_master, 0f, 1f);
 			}
-			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), bg_pause);
-			GUI.DrawTexture(Crypto.Rect2(112f, 60f, 256f, 256f), bg_option);
-			GUI.Label(Crypto.Rect2(128f, 83f, 70f, 16f), Language.intxt[language, 302], "txt12_w");
-			GUI.Label(Crypto.Rect2(128f, 118f, 70f, 16f), Language.intxt[language, 244], "txt12_w");
-			GUI.Label(Crypto.Rect2(128f, 155f, 70f, 16f), Language.intxt[language, 90], "txt12_w");
-			GUI.Label(Crypto.Rect2(128f, 194f, 70f, 16f), Language.intxt[language, 245], "txt12_w");
-			if (GUI.Button(Crypto.Rect2(212f, 186f, 128f, 32f), Language.intxt[language, 246], sel_lang))
-			{
-				language = (language + 1) % 2;
-				PlayerPrefs.SetInt("language", language);
-			}
-			if (GUI.RepeatButton(Crypto.Rect2(200f, 76f, 152f, 32f), string.Empty, bar_slide))
+			ScreenAdapter.DrawFullScreenDim(0.58f);
+			GUI.DrawTexture(Crypto.Rect2(112f, 36f, 256f, 276f), bg_option);
+			GUI.Label(Crypto.Rect2(128f, 56f, 70f, 16f), Language.intxt[language, 302], "txt12_w");
+			GUI.Label(Crypto.Rect2(128f, 88f, 70f, 16f), Language.intxt[language, 244], "txt12_w");
+			GUI.Label(Crypto.Rect2(128f, 122f, 70f, 16f), Language.intxt[language, 90], "txt12_w");
+			if (GUI.RepeatButton(Crypto.Rect2(200f, 49f, 152f, 32f), string.Empty, bar_slide))
 			{
 				slideon2 = true;
 			}
@@ -393,8 +385,8 @@ public class UI_Ingame_GUI : MonoBehaviour
 				AudioListener.volume = vol_master;
 				slideon2 = false;
 			}
-			GUI.DrawTexture(Crypto.Rect2(vol_master * 126f + 206f, 84f, 16f, 16f), ico_slide);
-			if (GUI.RepeatButton(Crypto.Rect2(200f, 111f, 152f, 32f), string.Empty, bar_slide))
+			GUI.DrawTexture(Crypto.Rect2(vol_master * 126f + 206f, 57f, 16f, 16f), ico_slide);
+			if (GUI.RepeatButton(Crypto.Rect2(200f, 81f, 152f, 32f), string.Empty, bar_slide))
 			{
 				slideon = true;
 			}
@@ -403,22 +395,8 @@ public class UI_Ingame_GUI : MonoBehaviour
 				script_spawn.SetBGM(vol_bgm);
 				slideon = false;
 			}
-			GUI.DrawTexture(Crypto.Rect2(vol_bgm * 126f + 206f, 119f, 16f, 16f), ico_slide);
-			if (GUI.Button(Crypto.Rect2(124f, 224f, 76f, 28f), GraphicsRemaster.GetToggleLabel(language, true), bt_yesno))
-			{
-				GraphicsRemaster.Toggle();
-			}
-			if (GUI.Button(Crypto.Rect2(204f, 224f, 76f, 28f), VirtualGamepad.GetToggleLabel(language, true), bt_yesno))
-			{
-				VirtualGamepad.Toggle();
-			}
-			if (GUI.Button(Crypto.Rect2(284f, 224f, 70f, 28f), Language.intxt[language, 0], bt_yesno))
-			{
-				option = false;
-				PlayerPrefs.SetFloat("vol_bgm", vol_bgm);
-				PlayerPrefs.SetFloat("vol_master", vol_master);
-			}
-			if (GUI.Button(Crypto.Rect2(214f, 147f, 32f, 32f), "-", zoom))
+			GUI.DrawTexture(Crypto.Rect2(vol_bgm * 126f + 206f, 89f, 16f, 16f), ico_slide);
+			if (GUI.Button(Crypto.Rect2(214f, 114f, 32f, 32f), "-", zoom))
 			{
 				if (tempcamfov > 0)
 				{
@@ -427,24 +405,53 @@ public class UI_Ingame_GUI : MonoBehaviour
 					Crypto.Save_int_key("camfov", tempcamfov);
 				}
 			}
-			else if (GUI.Button(Crypto.Rect2(308f, 147f, 32f, 32f), "+", zoom) && tempcamfov < 5)
+			else if (GUI.Button(Crypto.Rect2(308f, 114f, 32f, 32f), "+", zoom) && tempcamfov < 5)
 			{
 				tempcamfov++;
 				Camera.main.GetComponent<Cam_Move>().FovTest(tempcamfov * -2 + 30);
 				Crypto.Save_int_key("camfov", tempcamfov);
 			}
-			GUI.Label(Crypto.Rect2(260f, 147f, 32f, 32f), "x " + tempcamfov, "txt12_w");
+			GUI.Label(Crypto.Rect2(260f, 114f, 32f, 32f), "x " + tempcamfov, "txt12_w");
+			if (GUI.Button(Crypto.Rect2(124f, 152f, 58f, 26f), Language.intxt[language, 246], bt_yesno))
+			{
+				language = (language + 1) % 2;
+				PlayerPrefs.SetInt("language", language);
+			}
+			if (GUI.Button(Crypto.Rect2(186f, 152f, 82f, 26f), GraphicsRemaster.GetToggleLabel(language, true), bt_yesno))
+			{
+				GraphicsRemaster.Toggle();
+			}
+			if (GUI.Button(Crypto.Rect2(272f, 152f, 82f, 26f), VirtualGamepad.GetToggleLabel(language, true), bt_yesno))
+			{
+				VirtualGamepad.Toggle();
+			}
+			if (DesktopPlatform.IsDesktop)
+			{
+				if (GUI.Button(Crypto.Rect2(124f, 182f, 92f, 26f), DesktopPlatform.GetDisplayModeLabel(language, true), bt_yesno))
+				{
+					DesktopPlatform.ToggleFullscreen();
+				}
+				if (GUI.Button(Crypto.Rect2(220f, 182f, 134f, 26f), DesktopPlatform.GetResolutionLabel(language, true), bt_yesno))
+				{
+					DesktopPlatform.CycleResolution(1);
+				}
+			}
+			if (GUI.Button(Crypto.Rect2(204f, 214f, 72f, 28f), Language.intxt[language, 0], bt_yesno))
+			{
+				option = false;
+				PlayerPrefs.SetFloat("vol_bgm", vol_bgm);
+				PlayerPrefs.SetFloat("vol_master", vol_master);
+			}
 		}
 		else if (pause)
 		{
-			GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), bg_pause);
+			ScreenAdapter.DrawFullScreenDim(0.58f);
 			if (GUI.Button(Crypto.Rect2(112f, 80f, 256f, 64f), Language.intxt[language, 30], pausemenu))
 			{
 				Time.timeScale = 1f;
 				pause = false;
 				script_cha.StartControl();
 				base.gameObject.SetActive(false);
-				GC.Collect();
 			}
 			else if (GUI.Button(Crypto.Rect2(112f, 130f, 256f, 64f), Language.intxt[language, 31], pausemenu))
 			{

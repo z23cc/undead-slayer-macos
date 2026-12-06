@@ -171,7 +171,17 @@ public class Cam_Move : MonoBehaviour
 		{
 			limitpos[2] = Mathf.Clamp(limitpos[2], limit_y_b * boundfactor, limit_y_f * boundfactor);
 		}
-		limitpos[0] = Mathf.Clamp(limitpos[0], (0f - limit_x) * boundfactor, limit_x * boundfactor);
+		// 21:9 等超宽屏下适度收紧水平边界，防止镜头移至尽头时露出战场墙外空边（16:10 / 16:9 保持原始边界）
+		float effectiveLimitX = limit_x;
+		float activeAspect = ScreenAdapter.Active3DAspect;
+		if (activeAspect > 1.85f)
+		{
+			float excess = activeAspect - 1.85f;
+			effectiveLimitX = (limit_x > 1f)
+				? Mathf.Max(0.95f, limit_x - excess * 1.6f)
+				: Mathf.Max(0.15f, limit_x - excess * 0.5f);
+		}
+		limitpos[0] = Mathf.Clamp(limitpos[0], (0f - effectiveLimitX) * boundfactor, effectiveLimitX * boundfactor);
 		if (topviewon == 2)
 		{
 			mytransform.position = Vector3.MoveTowards(mytransform.position, limitpos, Time.deltaTime * 3f);

@@ -51,7 +51,13 @@ public static class BuildMacOS
         Texture2D icon512 = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Settings/Icons/app_icon_512.png");
         if (icon512 != null)
         {
-            PlayerSettings.SetIcons(NamedBuildTarget.Standalone, new Texture2D[] { icon512 }, IconKind.Any);
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new Texture2D[] { icon512 }, IconKind.Any);
+            int[] standaloneSizes = PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application);
+            if (standaloneSizes != null && standaloneSizes.Length > 0)
+            {
+                Texture2D[] standaloneIcons = Enumerable.Repeat(icon512, standaloneSizes.Length).ToArray();
+                PlayerSettings.SetIcons(NamedBuildTarget.Standalone, standaloneIcons, IconKind.Application);
+            }
         }
 
         if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneOSX)

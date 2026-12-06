@@ -132,6 +132,34 @@ public static class SaveBackup
 	}
 
 	/// <summary>
+	/// 在桌面端文件管理器（macOS Finder）中直接打开本地存档备份所在目录。
+	/// </summary>
+	public static bool OpenBackupFolder(out string statusMessage, int language)
+	{
+		try
+		{
+			string dir = Application.persistentDataPath;
+			if (!Directory.Exists(dir))
+			{
+				Directory.CreateDirectory(dir);
+			}
+#if UNITY_STANDALONE_OSX
+			System.Diagnostics.Process.Start("open", "\"" + dir + "\"");
+#else
+			Application.OpenURL("file://" + dir);
+#endif
+			statusMessage = (language == 1) ? "已在 Finder 中打开存档目录" : "Opened save folder";
+			return true;
+		}
+		catch (Exception ex)
+		{
+			Debug.LogWarning("SaveBackup.OpenBackupFolder failed: " + ex.Message);
+			statusMessage = (language == 1) ? "打开存档目录失败" : "Failed to open folder";
+			return false;
+		}
+	}
+
+	/// <summary>
 	/// 导出当前完整游戏存档为跨设备 JSON，同时写入 persistentDataPath 并复制到系统剪贴板。
 	/// </summary>
 	public static bool Export(out string statusMessage, int language)

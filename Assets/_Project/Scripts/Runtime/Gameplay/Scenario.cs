@@ -193,7 +193,12 @@ public class Scenario : MonoBehaviour
 	{
 		if (input_delay < 0f)
 		{
-			if (Input.GetMouseButtonDown(0) && finish != 2)
+			bool advanceInput = Input.GetMouseButtonDown(0)
+				|| Input.GetKeyDown(KeyCode.Space)
+				|| Input.GetKeyDown(KeyCode.Return)
+				|| Input.GetKeyDown(KeyCode.KeypadEnter)
+				|| Input.GetKeyDown(KeyCode.JoystickButton0);
+			if (advanceInput && finish != 2)
 			{
 				// finish: 0=正常对白，1=终句待确认退场，2=正在播放收尾退场动画
 				if (finish == 1)
@@ -275,36 +280,43 @@ public class Scenario : MonoBehaviour
 	{
 		GUI.depth = -1;
 		GUI.skin = basicSkin;
+		ScreenAdapter.DrawFullScreenCinemaBars(black, 64f, 64f);
 		GUI.matrix = ScreenAdapter.GuiMatrix;
-		GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 64f), black);
-		GUI.DrawTexture(Crypto.Rect2(0f, 256f, 480f, 74f), black);
-		for (short slotIndex = 0; slotIndex < 2; slotIndex++)
+		GUI.BeginGroup(new Rect(0f, 0f, ScreenAdapter.ReferenceWidth, ScreenAdapter.ReferenceHeight));
+		try
 		{
-			if (portrait[slotIndex] != null)
+			for (short slotIndex = 0; slotIndex < 2; slotIndex++)
 			{
-				if (slotIndex != pos_idx)
+				if (portrait[slotIndex] != null)
 				{
-					GUI.color = Color.gray;
+					if (slotIndex != pos_idx)
+					{
+						GUI.color = Color.gray;
+					}
+					GUI.DrawTexture(Crypto.Rect2(currentposX[slotIndex], 0f, 300f, 300f), portrait[slotIndex]);
 				}
-				GUI.DrawTexture(Crypto.Rect2(currentposX[slotIndex], 0f, 300f, 300f), portrait[slotIndex]);
+				GUI.color = Color.white;
 			}
-			GUI.color = Color.white;
-		}
-		if (extraimg_num > 1000)
-		{
-			if (targetposX[pos_idx] == 80f)
+			if (extraimg_num > 1000)
 			{
-				GUI.DrawTexture(Crypto.Rect2(280f, 30f, 80f, 80f), extraimg);
+				if (targetposX[pos_idx] == 80f)
+				{
+					GUI.DrawTexture(Crypto.Rect2(280f, 30f, 80f, 80f), extraimg);
+				}
+				else
+				{
+					GUI.DrawTexture(Crypto.Rect2(200f, 30f, 80f, 80f), extraimg);
+				}
 			}
-			else
+			if (finish != 2)
 			{
-				GUI.DrawTexture(Crypto.Rect2(200f, 30f, 80f, 80f), extraimg);
+				GUI.DrawTexture(Crypto.Rect2(40f, 282f - txtboxscale * 0.5f, 400f, txtboxscale), txtbox1);
+				GUI.Label(Crypto.Rect2(60f, 250f, 360f, 64f), script_scenetxt.txt_scene[language, script_db.sn[cur_difficulty, scenecount - 1]._txtidx], "txt12_0");
 			}
 		}
-		if (finish != 2)
+		finally
 		{
-			GUI.DrawTexture(Crypto.Rect2(40f, 282f - txtboxscale * 0.5f, 400f, txtboxscale), txtbox1);
-			GUI.Label(Crypto.Rect2(60f, 250f, 360f, 64f), script_scenetxt.txt_scene[language, script_db.sn[cur_difficulty, scenecount - 1]._txtidx], "txt12_0");
+			GUI.EndGroup();
 		}
 	}
 }

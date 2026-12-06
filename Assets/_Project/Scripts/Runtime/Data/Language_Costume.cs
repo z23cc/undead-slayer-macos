@@ -10,6 +10,7 @@ public class Language_Costume : MonoBehaviour
 	/// 1~17 服装名称，21~37 服装附加能力，41~55 常规武器名称，71~81 曲玉武器及初始长剑名称，
 	/// 91~97 / 101~107 / 111~120 分别为小/中/大幅武器词条描述。
 	/// </summary>
+	[System.NonSerialized]
 	public string[,] txt_cos = new string[2, 121]
 	{
 		{

@@ -68,9 +68,9 @@ public class QuitGUI : MonoBehaviour
 	{
 		GUI.skin = basicSkin;
 		GUI.depth = -90;
-		// 以 960x640 为基准分辨率缩放绘制半透明黑底与退出确认弹窗（文案索引 260，按钮 1=是 / 2=否）
+		// 宽屏全屏暗化遮罩 + 960x640 基准居中退出确认弹窗（文案索引 260，按钮 1=是 / 2=否）
+		ScreenAdapter.DrawFullScreenDim(0.65f);
 		GUI.matrix = ScreenAdapter.GuiMatrix;
-		GUI.DrawTexture(Crypto.Rect2(0f, 0f, 480f, 320f), bg_black);
 		GUI.DrawTexture(Crypto.Rect2(112f, 110f, 256f, 64f), pop_blank);
 		GUI.Label(Crypto.Rect2(112f, 120f, 256f, 14f), Language.intxt[language, 260], "txt12_0");
 		if (GUI.Button(Crypto.Rect2(170f, 138f, 64f, 32f), Language.intxt[language, 1], bt_yesno))

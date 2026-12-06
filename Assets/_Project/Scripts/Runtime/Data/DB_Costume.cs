@@ -5,6 +5,7 @@ using UnityEngine;
 /// </summary>
 public class DB_Costume : MonoBehaviour
 {
+	[System.NonSerialized]
 	public coustume[] ci = new coustume[17];
 
 	/// <summary>

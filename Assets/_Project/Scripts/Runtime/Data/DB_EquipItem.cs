@@ -9,6 +9,7 @@ public class DB_EquipItem : MonoBehaviour
 	/// 修炼属性二维配置表：[属性类别 0~5, 等级 0~10]；
 	/// 类别索引：0=命中，1=韧性，2=暴击，3=闪避，4=生命加成，5=体力上限。
 	/// </summary>
+	[System.NonSerialized]
 	public equipitem[,] ei = new equipitem[6, 11];
 
 	/// <summary>

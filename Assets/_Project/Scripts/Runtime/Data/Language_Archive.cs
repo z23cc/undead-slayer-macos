@@ -8,6 +8,7 @@ public class Language_Archive : MonoBehaviour
 	/// <summary>
 	/// 成就多语言二维数组：[语言索引(0=英文, 1=简体中文), 文本编号(1~76 为成就名，81~156 为成就描述，0 与 77~80 留空)]。
 	/// </summary>
+	[System.NonSerialized]
 	public string[,] txt_arch = new string[2, 157]
 	{
 		{
