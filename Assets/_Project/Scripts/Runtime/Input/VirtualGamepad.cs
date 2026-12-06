@@ -2,13 +2,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// macOS 桌面端键鼠与实体手柄统一输入控制器（默认开启）：
-/// - WASD / 方向键 / 手柄左摇杆：360° 走位与马战变道；
-/// - Space / LeftShift / 鼠标右键 / 手柄 B/RB：精准翻滚闪避（马战为跳跃）；
-/// - J / 手柄 A：长按 EX 蓄力，QTE 窗口期点按触发二/三段追击（底部脉冲提示「[J] 追击!」）；
-/// - K / E / L / 手柄 X/Y：擒拿突进处决（SP >= 50）；
-/// - 1~5：主角技能（副将上场时 1 为副将绝杀）、Q：切换副将、R/F：召唤战马与飞鹰；
-/// - 鼠标左键可直接点击 3D HUD 技能/副将/宠物/暂停图标；H 键切换底部极简键位提示条显隐。
+/// macOS 原生键鼠统一输入控制器（默认开启）：
+/// - WASD / 方向键：8 向自由走位与马战变道；
+/// - Space / LeftShift / 鼠标右键：精准翻滚闪避（马战为跳跃）；
+/// - J：长按 EX 蓄力，QTE 窗口期点按 J 或左键触发二/三段追击（底部脉冲提示「[J] 追击!」）；
+/// - K / E / L：擒拿突进处决（SP >= 50）；
+/// - 1~5：主角技能（副将上场时 1 为副将绝杀）、Q：切换副将、Tab：战中切换武器、R/F：召唤战马与飞鹰；
+/// - 鼠标左键可直接点击 3D HUD 技能/副将/宠物/暂停图标；M 键开关雷达，H 键切换底部极简键位提示条显隐。
 /// </summary>
 public static class VirtualGamepad
 {
@@ -127,7 +127,7 @@ public static class VirtualGamepad
 		{
 			return GamepadModeEnabled ? "KB: ON" : "KB: OFF";
 		}
-		return GamepadModeEnabled ? "KB/Pad: ON" : "KB/Pad: OFF";
+		return GamepadModeEnabled ? "Keyboard: ON" : "Keyboard: OFF";
 	}
 
 	public static Font CachedFont
@@ -381,26 +381,17 @@ public static class VirtualGamepad
 				}
 			}
 
-			// 自定义键位 + 方向键 + 实体手柄摇杆统一合成方向向量
+			// 自定义键位 + 方向键合成零漂移精准方向向量
 			float hx = 0f;
 			float hy = 0f;
 			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveLeft)) || Input.GetKey(KeyCode.LeftArrow)) hx -= 1f;
 			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveRight)) || Input.GetKey(KeyCode.RightArrow)) hx += 1f;
 			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveDown)) || Input.GetKey(KeyCode.DownArrow)) hy -= 1f;
 			if (Input.GetKey(KeyBindings.Get(KeyBindings.GameAction.MoveUp)) || Input.GetKey(KeyCode.UpArrow)) hy += 1f;
-			if (Mathf.Abs(hx) < 0.01f && Mathf.Abs(hy) < 0.01f)
-			{
-				hx = Input.GetAxisRaw("Horizontal");
-				hy = Input.GetAxisRaw("Vertical");
-			}
 			Vector2 axis = new Vector2(hx, hy);
 			if (axis.sqrMagnitude > 1f)
 			{
 				axis.Normalize();
-			}
-			if (axis.magnitude < 0.16f)
-			{
-				axis = Vector2.zero;
 			}
 			moveVector = axis;
 
@@ -411,46 +402,29 @@ public static class VirtualGamepad
 			bool hwChargeHeld = false;
 			if (isRideMode)
 			{
-				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.JoystickButton0))
+				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift))
 				{
 					jumpBufferUntil = now + InputBufferWindowSec;
 				}
 			}
 			else
 			{
-				bool lbHeld = Input.GetKey(KeyCode.JoystickButton4);
-				if (lbHeld && activeHero != null)
-				{
-					// 实体手柄技能组合键：按住 LB + A/B/X/Y/RB 施放技能 1~5，LB + Back/L3/R3 召唤飞鹰宠物技
-					if (Input.GetKeyDown(KeyCode.JoystickButton0)) { bufferedSkillSlot = 0; skillBufferUntil = now + InputBufferWindowSec; }
-					else if (Input.GetKeyDown(KeyCode.JoystickButton1)) { bufferedSkillSlot = 1; skillBufferUntil = now + InputBufferWindowSec; }
-					else if (Input.GetKeyDown(KeyCode.JoystickButton2)) { bufferedSkillSlot = 2; skillBufferUntil = now + InputBufferWindowSec; }
-					else if (Input.GetKeyDown(KeyCode.JoystickButton3)) { bufferedSkillSlot = 3; skillBufferUntil = now + InputBufferWindowSec; }
-					else if (Input.GetKeyDown(KeyCode.JoystickButton5)) { bufferedSkillSlot = 4; skillBufferUntil = now + InputBufferWindowSec; }
-					else if (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8) || Input.GetKeyDown(KeyCode.JoystickButton9))
-					{
-						activeHero.TriggerDesktopPet(1);
-					}
-				}
-
-				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift)
-					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton5))))
+				if (Input.GetKeyDown(dodgeKey) || Input.GetKeyDown(KeyCode.LeftShift))
 				{
 					dodgeBufferUntil = now + InputBufferWindowSec;
 				}
-				if (Input.GetKey(chargeKey) || (!lbHeld && Input.GetKey(KeyCode.JoystickButton0)))
+				if (Input.GetKey(chargeKey))
 				{
 					hwChargeHeld = true;
 				}
-				if (Input.GetKeyDown(chargeKey) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton0)))
+				if (Input.GetKeyDown(chargeKey))
 				{
 					if (activeHero != null && activeHero.IsExQteActive)
 					{
 						exQteBufferUntil = now + InputBufferWindowSec;
 					}
 				}
-				if (Input.GetKeyDown(grabKey) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.L)
-					|| (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton2) || Input.GetKeyDown(KeyCode.JoystickButton3))))
+				if (Input.GetKeyDown(grabKey) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.L))
 				{
 					grabBufferUntil = now + InputBufferWindowSec;
 				}
@@ -461,11 +435,11 @@ public static class VirtualGamepad
 					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill3)) || Input.GetKeyDown(KeyCode.Keypad3)) { bufferedSkillSlot = 2; skillBufferUntil = now + InputBufferWindowSec; }
 					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill4)) || Input.GetKeyDown(KeyCode.Keypad4)) { bufferedSkillSlot = 3; skillBufferUntil = now + InputBufferWindowSec; }
 					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.Skill5)) || Input.GetKeyDown(KeyCode.Keypad5)) { bufferedSkillSlot = 4; skillBufferUntil = now + InputBufferWindowSec; }
-					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly)) || (!lbHeld && (Input.GetKeyDown(KeyCode.JoystickButton6) || Input.GetKeyDown(KeyCode.JoystickButton8))))
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.SwitchAlly)))
 					{
 						allySwitchBufferUntil = now + InputBufferWindowSec;
 					}
-					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.PetHorse)) || (!lbHeld && Input.GetKeyDown(KeyCode.JoystickButton9)))
+					else if (Input.GetKeyDown(KeyBindings.Get(KeyBindings.GameAction.PetHorse)))
 					{
 						activeHero.TriggerDesktopPet(0);
 					}
@@ -540,8 +514,8 @@ public static class VirtualGamepad
 			else
 			{
 				hintText = (lang == 1)
-					? ("移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武器  |  M 雷达  |  H 隐藏")
-					: ("Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skill  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  M Map  |  H Hide");
+					? ("WASD 移动  |  " + dodgeLabel + "/右键 闪避  |  " + chargeLabel + " 蓄力  |  " + grabLabel + " 擒拿  |  1-5 技能  |  " + allyLabel + " 副将  |  " + swapLabel + " 换武  |  " + horseLabel + "/" + eagleLabel + " 战宠  |  M 雷达  |  H 隐藏")
+					: ("WASD Move  |  " + dodgeLabel + "/RMB Roll  |  " + chargeLabel + " EX  |  " + grabLabel + " Grab  |  1-5 Skill  |  " + allyLabel + " Ally  |  " + swapLabel + " Swap  |  " + horseLabel + "/" + eagleLabel + " Pet  |  M Map  |  H Hide");
 			}
 
 			float barH = Mathf.Clamp(h * 0.036f, 28f, 76f);

@@ -678,8 +678,8 @@ public class Cha_Control : MonoBehaviour
 	}
 
 	/// <summary>
-	/// 供多点触控虚拟手柄透传检测 3D HUD 图标点击（技能槽、副将切换、副将技、宠物技、暂停键）。
-	/// 命中任意 HUD 图标即返回 true，避免在图标下方误触浮动摇杆。
+	/// 供 macOS 键鼠模式透传检测 3D HUD 图标点击（技能槽、副将切换、副将技、宠物技、暂停键）。
+	/// 命中任意 HUD 图标即返回 true，避免点击图标时触发额外操作。
 	/// </summary>
 	public bool TryTriggerHudIconAt(Vector2 screenPos)
 	{
@@ -709,7 +709,7 @@ public class Cha_Control : MonoBehaviour
 	}
 
 	/// <summary>
-	/// 虚拟手柄与实体手柄输入解析：浮动摇杆 360° 走/跑 + 独立闪避/EX 蓄力/擒拿按键。
+	/// macOS 键盘与鼠标战斗输入解析：WASD/方向键 8 向走位 + 独立闪避/EX 蓄力/擒拿/切武/技能缓冲按键。
 	/// </summary>
 	private void HandleGamepadInput()
 	{

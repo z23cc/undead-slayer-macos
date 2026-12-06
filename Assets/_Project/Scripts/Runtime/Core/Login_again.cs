@@ -22,7 +22,7 @@ public class Login_again : MonoBehaviour
 		{
 			return;
 		}
-		if (!Input.GetKeyDown(KeyCode.Escape) && !Input.GetKeyDown(KeyCode.JoystickButton7))
+		if (!Input.GetKeyDown(KeyCode.Escape))
 		{
 			return;
 		}

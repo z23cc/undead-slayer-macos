@@ -167,8 +167,8 @@ public class UI_intro : MonoBehaviour
 			transalpha = Color.Lerp(transalpha, Color.white, Time.deltaTime * 3f);
 			if (DesktopPlatform.IsDesktop && !KeyBindings.IsCapturing)
 			{
-				bool confirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0);
-				bool backPressed = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1);
+				bool confirmPressed = Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space);
+				bool backPressed = Input.GetKeyDown(KeyCode.Escape);
 				if (option && backPressed)
 				{
 					if (showKeybinds)

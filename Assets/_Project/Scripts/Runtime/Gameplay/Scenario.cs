@@ -196,8 +196,7 @@ public class Scenario : MonoBehaviour
 			bool advanceInput = Input.GetMouseButtonDown(0)
 				|| Input.GetKeyDown(KeyCode.Space)
 				|| Input.GetKeyDown(KeyCode.Return)
-				|| Input.GetKeyDown(KeyCode.KeypadEnter)
-				|| Input.GetKeyDown(KeyCode.JoystickButton0);
+				|| Input.GetKeyDown(KeyCode.KeypadEnter);
 			if (advanceInput && finish != 2)
 			{
 				// finish: 0=正常对白，1=终句待确认退场，2=正在播放收尾退场动画

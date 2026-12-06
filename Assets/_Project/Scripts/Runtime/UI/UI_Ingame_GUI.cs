@@ -209,11 +209,7 @@ public class UI_Ingame_GUI : MonoBehaviour
 		{
 			return;
 		}
-		if (option && Input.GetKeyDown(KeyCode.JoystickButton1))
-		{
-			HandleEscapeKey();
-		}
-		else if (pause && !option && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.JoystickButton1) || Input.GetKeyDown(KeyCode.JoystickButton7)))
+		if (pause && !option && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)))
 		{
 			HandleEscapeKey();
 		}

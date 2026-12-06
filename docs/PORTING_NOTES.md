@@ -276,8 +276,9 @@
    - 新增独立翠玉钢/皇金/亮银/红缨 PBR 图集（`wp_general_atlas`），重铸 `wp_general1~4, 6~8, wp_general_staff`（保留 `wp_general5` 拳风 `TrailRenderer` 零破坏），并同步在 `Cha_Weapon.GeneralWeaponOn` 为副将武器挂载 3D 动态刀光。至此全游戏 **34/34 把 3D 武器（26 主角 + 8 副将）100% Blender 高模化**。
 3. **16 张核心战斗斩击、受击爆发与元素序列帧 VFX 高清重绘（`tools/remaster_combat_vfx.py`）**：
    - 将 `ef_swordslash` / `ef_swtrail` / `ef_swtrail2` / `weapon_trail` / `att_elec` / `ef_icespear`（Voronoi 冰晶） / `ef_crack` / `ef_circle1` / `blood_split`（2×2）/ `ef_lightning`（1024×512 4×2）/ `hit_c, hit_f, hit_t, ef_firepillar1`（1024² 4×4）/ `pt_slash` / `pt_ring` 全部升级 4×–8× 分辨率并严格保持 UV 序列帧网格对齐。
-4. **桌面端与实体手柄全菜单流畅闭环**：
-   - 补全 `UI_intro`（`Enter/Space/手柄 A` 直接进游、`Esc/B` 关闭弹窗）、`UI_map`（手柄 `A/B` 选关与退弹窗）、`UI_Ingame_GUI`（`Enter/Space/A/B/Start` 暂停即刻恢复）及 `UI_result / UI_result_ride`（`Enter/Space/A` 返回地图、`R/X` 战败速重开）。
+4. **macOS 原生纯键盘与鼠标全菜单闭环（剥离全部手柄代码）**：
+   - 全工程剥离全部 `JoystickButton*`、手柄摇杆轴混合与 `Info.plist` 中的 `GCSupportsControllerUserInteraction`，专注零漂移 macOS 键盘与鼠标/触控板操控。
+   - 完善 `UI_intro`（`Enter/Space` 直接进游、`Esc` 关闭弹窗）、`UI_map`（`F/C/K/P/A` 与 `Enter/Space` 选关出击）、`UI_Ingame_GUI`（`Enter/Space/Esc` 暂停即刻恢复）及 `UI_result / UI_result_ride`（`Enter/Space/Esc` 返回地图、`R` 战败速重开）。
    - `ProjectIntegrityTests.cs` 扩充至 **21 项** EditMode 自动化测试，覆盖全部 30 张立绘、全部 34 把 Blender 3D 武器与全部 16 张高清战斗 VFX 贴图。
 
 

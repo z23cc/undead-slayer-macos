@@ -489,12 +489,12 @@ public class UI_result : MonoBehaviour
 		}
 		if (DesktopPlatform.IsDesktop && gonext)
 		{
-			if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton0) || Input.GetKeyDown(KeyCode.JoystickButton1))
+			if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Escape))
 			{
 				SceneManager.LoadScene("Map");
 				return;
 			}
-			if (isclear == 0 && (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.JoystickButton2)))
+			if (isclear == 0 && Input.GetKeyDown(KeyCode.R))
 			{
 				if (isBossRushResult)
 				{

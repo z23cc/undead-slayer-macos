@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// 现代 Roguelite 局内构筑系统「战魂赐福 · 三选一」（《黑帝斯》/《无双深渊》风格）。
 /// 在名将连战（每斩 1 名将）、封印之洞（每清 1 波）及主线多波次关卡波间弹出 3 张随机流派强化卡，
-/// 支持鼠标点击、键盘 1/2/3 与手柄 A/X/B 快捷点选，本局叠加生效并在结算战报中展示。
+/// 支持鼠标点击与键盘 1/2/3 快捷点选，本局叠加生效并在结算战报中展示。
 /// </summary>
 public static class RogueliteBoons
 {
@@ -801,16 +801,16 @@ public static class RogueliteBoons
 			}
 			if (isDraftOpen)
 			{
-				// 快捷键 1/2/3 或手柄 A/X/B 快捷点选三张战魂赐福卡
-				if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1) || Input.GetKeyDown(KeyCode.JoystickButton0))
+				// 快捷键 1/2/3 点选三张战魂赐福卡
+				if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1))
 				{
 					SelectChoice(0);
 				}
-				else if (currentChoiceCount >= 2 && (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2) || Input.GetKeyDown(KeyCode.JoystickButton2)))
+				else if (currentChoiceCount >= 2 && (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)))
 				{
 					SelectChoice(1);
 				}
-				else if (currentChoiceCount >= 3 && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) || Input.GetKeyDown(KeyCode.JoystickButton1)))
+				else if (currentChoiceCount >= 3 && (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)))
 				{
 					SelectChoice(2);
 				}

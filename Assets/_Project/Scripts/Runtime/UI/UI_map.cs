@@ -1334,17 +1334,17 @@ public class UI_map : MonoBehaviour
 				{
 					return;
 				}
-				if (DesktopPlatform.IsDesktop && showBossRushModal && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1)))
+				if (DesktopPlatform.IsDesktop && showBossRushModal && Input.GetKeyDown(KeyCode.Escape))
 				{
 					showBossRushModal = false;
 					iconactive = true;
 					script_cam.EnableMove();
 					return;
 				}
-				// PC 端世界地图快捷键盘与手柄导航：F 铁匠铺 / C 属性 / K 技能 / P 战宠 / A 图鉴，选中关卡时按 Enter/Space/手柄 A 直接出击
+				// macOS 世界地图快捷键盘导航：F 铁匠铺 / C 属性 / K 技能 / P 战宠 / A 图鉴，选中关卡时按 Enter/Space 直接出击
 				if (DesktopPlatform.IsDesktop && !option && !showBossRushModal && !exploreMode && confirm == 0 && show_fortune_teller == 0 && zoom_total == 0 && !KeyBindings.IsCapturing)
 				{
-					if (stageon > 0 && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.JoystickButton0)))
+					if (stageon > 0 && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)))
 					{
 						if (stageon == 1)
 						{

@@ -104,8 +104,8 @@ public static class BuildMacOS
     }
 
     /// <summary>
-    /// 规范化 macOS Info.plist：写入中文本地化声明、有效构建版本号、Retina 高分标记与 Apple 手柄元数据，
-    /// 并移除纯单机离线应用不需要的 NSAllowsArbitraryLoads 明文网络放行项。
+    /// 规范化 macOS Info.plist：写入中文本地化声明、有效构建版本号与 Retina 高分标记，
+    /// 并移除纯单机离线应用不需要的 NSAllowsArbitraryLoads 明文网络放行项与手柄声明。
     /// </summary>
     private static void SanitizeInfoPlist(string appPath)
     {
@@ -124,7 +124,7 @@ public static class BuildMacOS
         SetPlistValue(dict, "CFBundleDevelopmentRegion", new XElement("string", "zh_CN"));
         SetPlistValue(dict, "CFBundleVersion", new XElement("string", "31702"));
         SetPlistValue(dict, "NSHighResolutionCapable", new XElement("true"));
-        SetPlistValue(dict, "GCSupportsControllerUserInteraction", new XElement("true"));
+        RemovePlistKey(dict, "GCSupportsControllerUserInteraction");
         SetPlistValue(
             dict,
             "CFBundleLocalizations",

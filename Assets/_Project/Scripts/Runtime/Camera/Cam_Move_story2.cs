@@ -90,7 +90,7 @@ public class Cam_Move_story2 : MonoBehaviour
 			trans = true;
 			updelay = 0f;
 		}
-		if (!trans && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton0)))
+		if (!trans && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)))
 		{
 			GameObject.Find("scene_trans").GetComponent<Story_trans>().ScreenOn(1f);
 			trans = true;
