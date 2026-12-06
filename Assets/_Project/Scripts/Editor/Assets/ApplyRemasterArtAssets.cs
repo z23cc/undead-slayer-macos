@@ -19,6 +19,9 @@ public static class ApplyRemasterArtAssets
     private const string WeaponAtlasTexPath = "Assets/_Project/Art/Textures/wp_remaster_atlas.png";
     private const string WeaponAtlasNormalPath = "Assets/_Project/Art/Textures/NormalMaps/wp_remaster_atlas_n.png";
     private const string WeaponHdMatPath = "Assets/_Project/Art/Materials/wp_remaster_hd.mat";
+    private const string LegendaryAtlasTexPath = "Assets/_Project/Art/Textures/wp_legendary_atlas.png";
+    private const string LegendaryAtlasNormalPath = "Assets/_Project/Art/Textures/NormalMaps/wp_legendary_atlas_n.png";
+    private const string LegendaryHdMatPath = "Assets/_Project/Art/Materials/wp_legendary_hd.mat";
 
     [MenuItem("UndeadSlayer/Art/Apply Remaster Art, Normal Maps & Blender Weapons")]
     public static void ApplyAll()
@@ -145,10 +148,18 @@ public static class ApplyRemasterArtAssets
     {
         ConfigureStandaloneTexture("Assets/_Project/Art/Textures/bg_intro.png", 2048, false, false, TextureImporterFormat.BC7);
         ConfigureStandaloneTexture("Assets/_Project/Art/Textures/bg_castle_inner.png", 1024, false, false, TextureImporterFormat.BC7);
-        ConfigureStandaloneTexture("Assets/_Project/Resources/portrait_boss1.png", 1024, true, false, TextureImporterFormat.BC7);
-        ConfigureStandaloneTexture("Assets/_Project/Resources/portrait_boss10.png", 1024, true, false, TextureImporterFormat.BC7);
+        for (int b = 1; b <= 11; b++)
+        {
+            ConfigureStandaloneTexture($"Assets/_Project/Resources/portrait_boss{b}.png", 1024, true, false, TextureImporterFormat.BC7);
+        }
+        ConfigureStandaloneTexture("Assets/_Project/Resources/prt_cha.png", 256, true, false, TextureImporterFormat.BC7);
+        for (int s = 1; s <= 20; s++)
+        {
+            ConfigureStandaloneTexture($"Assets/_Project/Resources/sk_{s}.png", 128, false, false, TextureImporterFormat.BC7);
+        }
         ConfigureStandaloneTexture("Assets/_Project/Settings/Icons/app_icon_512.png", 512, true, false, TextureImporterFormat.RGBA32);
         ConfigureStandaloneTexture(WeaponAtlasTexPath, 512, false, true, TextureImporterFormat.BC7);
+        ConfigureStandaloneTexture(LegendaryAtlasTexPath, 512, false, true, TextureImporterFormat.BC7);
     }
 
     private static void ConfigureStandaloneTexture(string assetPath, int maxSize, bool alphaIsTrans, bool mipmaps, TextureImporterFormat fmt)
@@ -255,7 +266,35 @@ public static class ApplyRemasterArtAssets
         EditorUtility.SetDirty(weaponMat);
 
         int updated = 0;
-        for (int i = 0; i < 3; i++)
+        updated += BindWeaponGroup(new[] { 0, 1, 2 }, weaponMat);
+
+        Texture2D legAlb = AssetDatabase.LoadAssetAtPath<Texture2D>(LegendaryAtlasTexPath);
+        Texture2D legNorm = AssetDatabase.LoadAssetAtPath<Texture2D>(LegendaryAtlasNormalPath);
+        if (legAlb != null && legNorm != null)
+        {
+            Material legMat = AssetDatabase.LoadAssetAtPath<Material>(LegendaryHdMatPath);
+            if (legMat == null)
+            {
+                legMat = new Material(shader);
+                AssetDatabase.CreateAsset(legMat, LegendaryHdMatPath);
+            }
+            legMat.shader = shader;
+            legMat.SetTexture("_MainTex", legAlb);
+            legMat.SetTexture("_BumpMap", legNorm);
+            if (legMat.HasProperty("_BumpScale"))
+            {
+                legMat.SetFloat("_BumpScale", 1.0f);
+            }
+            EditorUtility.SetDirty(legMat);
+            updated += BindWeaponGroup(new[] { 16, 17, 18, 25 }, legMat);
+        }
+        return updated;
+    }
+
+    private static int BindWeaponGroup(int[] weaponIndices, Material targetMat)
+    {
+        int updated = 0;
+        foreach (int i in weaponIndices)
         {
             string fbxPath = $"{WeaponModelsFolder}/wp_{i}_hd.fbx";
             ModelImporter mi = AssetImporter.GetAtPath(fbxPath) as ModelImporter;
@@ -277,7 +316,6 @@ public static class ApplyRemasterArtAssets
             Mesh hdMesh = AssetDatabase.LoadAssetAtPath<Mesh>(fbxPath);
             if (hdMesh == null)
             {
-                // Sub-asset lookup inside FBX
                 Object[] subAssets = AssetDatabase.LoadAllAssetsAtPath(fbxPath);
                 foreach (Object obj in subAssets)
                 {
@@ -312,7 +350,7 @@ public static class ApplyRemasterArtAssets
                 }
                 if (mr != null)
                 {
-                    mr.sharedMaterial = weaponMat;
+                    mr.sharedMaterial = targetMat;
                     mr.shadowCastingMode = ShadowCastingMode.On;
                 }
                 PrefabUtility.SaveAsPrefabAsset(root, prefabPath);

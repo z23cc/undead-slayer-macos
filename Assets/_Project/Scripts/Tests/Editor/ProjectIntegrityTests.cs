@@ -353,8 +353,25 @@ public class ProjectIntegrityTests
             Assert.AreEqual(256, icon.height);
         }
 
-        // Verify Blender HD weapons fit exact Unity local grip pivot & +Z blade axis
-        for (int w = 0; w < 3; w++)
+        // Verify all 20 remastered active skill icons & all 11 Boss portraits load cleanly
+        for (int s = 1; s <= 20; s++)
+        {
+            Texture2D sk = Resources.Load<Texture2D>("sk_" + s);
+            Assert.IsNotNull(sk, "Missing skill icon Resources/sk_" + s);
+            Assert.AreEqual(128, sk.width);
+            Assert.AreEqual(128, sk.height);
+        }
+        for (int b = 1; b <= 11; b++)
+        {
+            Texture2D bp = Resources.Load<Texture2D>("portrait_boss" + b);
+            Assert.IsNotNull(bp, "Missing Boss portrait Resources/portrait_boss" + b);
+            Assert.AreEqual(1024, bp.width);
+            Assert.AreEqual(1024, bp.height);
+        }
+
+        // Verify all 7 Blender HD weapons (Starter Sword/Dual/Spear + 4 Legendary weapons) fit exact Unity local grip pivot & axes
+        int[] hdWeapons = new[] { 0, 1, 2, 16, 17, 18, 25 };
+        foreach (int w in hdWeapons)
         {
             GameObject wp = Resources.Load<GameObject>("wp_" + w);
             Assert.IsNotNull(wp, "Missing weapon prefab wp_" + w);
@@ -365,7 +382,7 @@ public class ProjectIntegrityTests
             Assert.Greater(mf.sharedMesh.vertexCount, 200, "Expected HD Blender mesh on wp_" + w);
             Bounds b = mf.sharedMesh.bounds;
             Assert.Greater(b.max.z, 0.09f, "Blade tip should extend along +Z on wp_" + w);
-            Assert.Less(b.min.z, -0.02f, "Pommel should extend along -Z behind hand grip on wp_" + w);
+            Assert.Less(b.min.z, -0.02f, "Pommel/rear blade should extend along -Z behind hand grip on wp_" + w);
             Assert.IsNotNull(mr.sharedMaterial);
             Assert.IsNotNull(mr.sharedMaterial.GetTexture("_BumpMap"), "HD weapon material must bind _BumpMap");
         }
